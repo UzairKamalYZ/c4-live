@@ -1,0 +1,56 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import HomePage from './HomePage'
+
+function renderHome() {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/analyses/:id" element={<p>analysis page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('HomePage', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('rejects non-GitHub URLs without calling the API', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    renderHome()
+
+    await userEvent.type(screen.getByLabelText(/repository url/i), 'https://gitlab.com/a/b')
+    await userEvent.click(screen.getByRole('button', { name: /analyze/i }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/github\.com/)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('starts an analysis and navigates to it', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ analysisId: 'abc' }), { status: 202 }))
+    renderHome()
+
+    await userEvent.type(screen.getByLabelText(/repository url/i), 'https://github.com/acme/shop')
+    await userEvent.click(screen.getByRole('button', { name: /analyze/i }))
+
+    expect(await screen.findByText('analysis page')).toBeInTheDocument()
+    expect(fetchSpy).toHaveBeenCalledWith('/api/analyses', expect.objectContaining({ method: 'POST' }))
+  })
+
+  it('shows backend problem detail on failure', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ detail: 'Rate limit exceeded' }), { status: 429 }),
+    )
+    renderHome()
+
+    await userEvent.type(screen.getByLabelText(/repository url/i), 'https://github.com/acme/shop')
+    await userEvent.click(screen.getByRole('button', { name: /analyze/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Rate limit exceeded')
+  })
+})

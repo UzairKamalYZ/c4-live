@@ -1,0 +1,85 @@
+# CLAUDE.md — ArchLens
+
+ArchLens turns a GitHub repo URL into a C4 model (L1 Context, L2 Containers, L3 Components),
+detects architecture drift and tracks the model per commit. See `docs/PLAN.md` for phases and assumptions.
+
+## Layout
+
+```
+backend/    Java 21, Spring Boot 3.5, Maven — hexagonal + DDD
+frontend/   React 19 + TypeScript + Vite + Tailwind v4 (Mermaid from Phase 5)
+docs/       Plan, ADRs
+docker-compose.yml   postgres, redis, backend, frontend
+.github/workflows/ci.yml   build + test both apps, build images
+```
+
+## Backend architecture (enforced by ArchUnit: `HexagonalArchitectureTest`)
+
+```
+io.archlens
+├── domain/                 Pure Java: aggregates, value objects, domain services. No frameworks.
+│   ├── analysis/           Analysis aggregate, lifecycle QUEUED → RUNNING(stages) → COMPLETED|FAILED
+│   └── repo/               RepoCoordinates (github.com only), AccessToken (masked)
+├── application/            Use cases. No frameworks.
+│   ├── port/in/            Inbound ports (interfaces) — what controllers call
+│   ├── port/out/           Outbound ports (interfaces) — LlmPort, SourceRepositoryPort, AnalysisRepositoryPort…
+│   └── service/            Use-case implementations (plain classes)
+├── adapter/
+│   ├── in/web/             REST/SSE controllers, DTOs, exception mapping. Translation only.
+│   └── out/<tech>/         persistence, github, llm, compiler, cache — implement outbound ports
+└── config/                 Composition root: the only place that wires adapters to services
+```
+
+Rules (each is an ArchUnit test — the build fails if broken):
+- `domain` and `application` must not import Spring, Jakarta, Jackson, Hibernate, Micrometer, SLF4J or the Anthropic SDK.
+- Dependencies point inward: adapter → application → domain. Adapters never depend on each other.
+- Inbound adapters only use `application.port.in`; never services or outbound ports directly.
+- Ports are interfaces. Nothing except `config` depends on `config`.
+- No package cycles in `domain.*` or `adapter.*.*`.
+
+## Pipeline invariants (do not break)
+- Ingest + static analysis are deterministic — no LLM.
+- The LLM returns **typed C4 graph JSON only**, citing file paths for every node/edge. It never writes Mermaid/PlantUML.
+- Every LLM output goes through schema + semantic validation; repair loop retries at most 2×.
+- Compilers (Mermaid, Structurizr, PlantUML, Markdown) and the drift engine are deterministic code.
+- Same (repo, commitSha) ⇒ cached model, no LLM call.
+- The LLM is behind `LlmPort`; tests use a fake adapter, never the real API.
+
+## Security conventions
+- User GitHub tokens: wrap in `AccessToken` immediately; never log, never put in exceptions; persist only AES-GCM encrypted.
+- Only `github.com` links in generated output; sanitize Mermaid SVG with DOMPurify in the UI.
+- Config only via env vars (see `.env.example`); never commit `.env`.
+
+## Commands
+
+Backend (from `backend/`):
+```
+./mvnw verify                 # unit + ArchUnit (surefire) + *IT Testcontainers tests (failsafe; skipped without Docker)
+./mvnw test                   # unit + ArchUnit only
+./mvnw spring-boot:run        # needs postgres + redis: docker compose up -d postgres redis
+```
+
+Frontend (from `frontend/`):
+```
+npm ci
+npm run dev                   # http://localhost:5173, proxies /api to :8080
+npm test                      # vitest
+npm run build                 # tsc + vite build
+```
+
+Everything:
+```
+cp .env.example .env
+docker compose up --build     # UI http://localhost:3000, API http://localhost:8080
+```
+
+## Conventions
+- Tests for every domain/application service; controllers contain no business logic.
+- Unit tests: `*Test.java` (surefire). Integration tests needing Docker: `*IT.java` (failsafe),
+  annotated `@Testcontainers(disabledWithoutDocker = true)`.
+- Value objects as records; validate in compact constructors; throw `DomainException` (→ HTTP 400 problem detail).
+- Inject `java.time.Clock` instead of calling `Instant.now()` in services.
+- New outbound integration = new port interface in `application.port.out` + adapter in `adapter.out.<tech>` + wiring in `config`
+  + add the adapter to the onion rule in `HexagonalArchitectureTest`.
+- Logs are structured JSON (`logging.structured.format.console`, default `ecs`).
+- Frontend: strict TS, API calls only through `src/api/client.ts`.

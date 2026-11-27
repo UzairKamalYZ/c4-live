@@ -1,0 +1,50 @@
+name: archlens
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: archlens
+      POSTGRES_USER: ${ARCHLENS_DB_USER:-archlens}
+      POSTGRES_PASSWORD: ${ARCHLENS_DB_PASSWORD:-archlens}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U archlens -d archlens"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ARCHLENS_DB_URL: jdbc:postgresql://postgres:5432/archlens
+      ARCHLENS_REDIS_HOST: redis
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_HOST: backend
+      BACKEND_PORT: "8080"
+    ports: ["3000:8080"]
+    depends_on: [backend]
+
+volumes:
+  pgdata:
