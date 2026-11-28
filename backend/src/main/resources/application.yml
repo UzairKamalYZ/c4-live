@@ -54,12 +54,39 @@ archlens:
     max-tree-requests: ${ARCHLENS_MAX_TREE_REQUESTS:50}
     concurrency: ${ARCHLENS_GITHUB_CONCURRENCY:8}
     request-timeout: ${ARCHLENS_GITHUB_TIMEOUT:20s}
+  analysis:
+    max-concurrent: ${ARCHLENS_MAX_CONCURRENT_ANALYSES:2}
   llm:
-    provider: ${ARCHLENS_LLM_PROVIDER:anthropic}
-    api-key: ${ANTHROPIC_API_KEY:}
-    model: ${ARCHLENS_LLM_MODEL:claude-sonnet-5-5}
+    # claude-cli | command | ollama | openai | anthropic
+    provider: ${ARCHLENS_LLM_PROVIDER:claude-cli}
+    # blank = provider default (claude-cli: the CLI's default model; anthropic: claude-opus-5-5)
+    model: ${ARCHLENS_LLM_MODEL:}
+    timeout: ${ARCHLENS_LLM_TIMEOUT:600s}
     max-input-tokens: ${ARCHLENS_LLM_MAX_INPUT_TOKENS:60000}
-    max-output-tokens: ${ARCHLENS_LLM_MAX_OUTPUT_TOKENS:8000}
+    max-output-tokens: ${ARCHLENS_LLM_MAX_OUTPUT_TOKENS:16000}
+    max-total-tokens: ${ARCHLENS_LLM_MAX_TOTAL_TOKENS:250000}
+    excerpt-token-budget: ${ARCHLENS_LLM_EXCERPT_TOKEN_BUDGET:20000}
+    max-repair-attempts: ${ARCHLENS_LLM_MAX_REPAIR_ATTEMPTS:2}
+    claude-cli:
+      executable: ${ARCHLENS_CLAUDE_CLI:claude}
+      extra-args: ${ARCHLENS_CLAUDE_CLI_EXTRA_ARGS:}
+    command:
+      name: ${ARCHLENS_LLM_COMMAND_NAME:command}
+      # comma-separated argv; placeholders {system} {model} {prompt} {prompt_file} {max_tokens}
+      template: ${ARCHLENS_LLM_COMMAND:}
+      output: ${ARCHLENS_LLM_COMMAND_OUTPUT:TEXT}
+    ollama:
+      base-url: ${ARCHLENS_OLLAMA_URL:http://localhost:11434}
+      context-tokens: ${ARCHLENS_OLLAMA_CONTEXT_TOKENS:65536}
+    openai:
+      base-url: ${ARCHLENS_OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      max-tokens-field: ${ARCHLENS_OPENAI_MAX_TOKENS_FIELD:max_tokens}
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      base-url: ${ANTHROPIC_BASE_URL:}
+      effort: ${ARCHLENS_ANTHROPIC_EFFORT:high}
+      fallbacks: ${ARCHLENS_ANTHROPIC_FALLBACKS:default}
   security:
     token-encryption-key: ${ARCHLENS_TOKEN_ENCRYPTION_KEY:}
     webhook-secret: ${ARCHLENS_WEBHOOK_SECRET:}

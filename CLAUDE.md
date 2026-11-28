@@ -20,6 +20,8 @@ io.archlens
 ├── domain/                 Pure Java: aggregates, value objects, domain services. No frameworks.
 │   ├── analysis/           Analysis aggregate, lifecycle QUEUED → RUNNING(stages) → COMPLETED|FAILED
 │   ├── repo/               RepoCoordinates (github.com only), AccessToken (masked)
+│   ├── model/              C4 graph (C4.Node/Edge/Violation, C4Graph, C4Draft), C4GraphValidator, GenerationStats
+│   ├── prompt/             ExcerptSelector (token-budgeted), SecretRedactor, PromptBuilder, TokenEstimator, LlmBudget
 │   ├── source/             SourceSnapshot (tree + fetched files), FileSelector (what to fetch), IngestLimits
 │   └── facts/              FactSheet model, FactCollector (evidence-checked builder), ModuleResolver,
 │                           FrameworkCatalog, LanguageDetector
@@ -31,6 +33,9 @@ io.archlens
 │   ├── in/web/             REST/SSE controllers, DTOs, exception mapping. Translation only.
 │   └── out/<tech>/         persistence, github, analysis, llm, compiler, cache — implement outbound ports
 │       ├── github/         GitHubSourceRepository (REST: repo → commit → tree → contents)
+│       ├── llm/            LlmPort impls: CommandLineLlm (+ClaudeCli preset), OllamaLlm, OpenAiCompatibleLlm,
+│       │                   AnthropicApiLlm (official SDK), MeteredLlm, LlmProviderFactory (the only switch)
+│       ├── json/           JacksonC4JsonCodec: FactSheet JSON, JSON Schema validation, LLM text → C4Draft
 │       └── analysis/       FactExtractor impls: Maven, Gradle, npm, Go, Java (JavaParser), Spring config,
 │                           Dockerfile/compose, Kubernetes/Helm, OpenAPI, Terraform/CDK
 └── config/                 Composition root: the only place that wires adapters to services
@@ -50,6 +55,15 @@ Rules (each is an ArchUnit test — the build fails if broken):
 - Compilers (Mermaid, Structurizr, PlantUML, Markdown) and the drift engine are deterministic code.
 - Same (repo, commitSha) ⇒ cached model, no LLM call.
 - The LLM is behind `LlmPort`; tests use a fake adapter, never the real API.
+
+## LLM conventions
+- Provider chosen by `ARCHLENS_LLM_PROVIDER` (claude-cli default | command | ollama | openai | anthropic); see `docs/llm-providers.md`.
+- New provider = `LlmPort` impl in `adapter.out.llm` + case in `LlmProviderFactory` + settings. No core changes.
+- Prompts are provider-neutral (one system + one user message, stateless repair) so CLIs work.
+- Never send unredacted source: excerpts go through `SecretRedactor`; repo text is fenced as data in the prompt.
+- CLI providers must not be able to run tools (`--tools ""` for claude); they run in an empty temp dir.
+- Schemas live in `backend/src/main/resources/schema/` (`c4-draft` = LLM output, `c4-graph` = public API).
+- Tests never call a real LLM: use `FakeLlm` (scripted), `FakeHttpServer`, or a fake CLI script.
 
 ## Static analysis conventions
 - A new analyzer = a `FactExtractor` in `adapter.out.analysis`, registered in `DefaultExtractors`.

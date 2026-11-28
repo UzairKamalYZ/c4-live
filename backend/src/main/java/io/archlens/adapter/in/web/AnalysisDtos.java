@@ -1,10 +1,13 @@
 package io.archlens.adapter.in.web;
 
 import io.archlens.domain.analysis.Analysis;
+import io.archlens.domain.model.C4Graph;
+import io.archlens.domain.model.GenerationStats;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
+import java.util.List;
 
 final class AnalysisDtos {
 
@@ -32,7 +35,10 @@ final class AnalysisDtos {
             String commitSha,
             String failureReason,
             Instant createdAt,
-            Instant finishedAt) {
+            Instant finishedAt,
+            C4Graph graph,
+            GenerationStats generation,
+            List<String> analysisWarnings) {
 
         static AnalysisResponse from(Analysis a) {
             return new AnalysisResponse(
@@ -43,7 +49,10 @@ final class AnalysisDtos {
                     a.commitSha().orElse(null),
                     a.failureReason().orElse(null),
                     a.createdAt(),
-                    a.finishedAt().orElse(null));
+                    a.finishedAt().orElse(null),
+                    a.graph().orElse(null),
+                    a.generationStats().orElse(null),
+                    a.facts().map(f -> f.warnings()).orElse(List.of()));
         }
     }
 }

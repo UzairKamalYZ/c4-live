@@ -33,6 +33,7 @@ class HexagonalArchitectureTest {
             .adapter("github", "io.archlens.adapter.out.github..")
             .adapter("analysis", "io.archlens.adapter.out.analysis..")
             .adapter("llm", "io.archlens.adapter.out.llm..")
+            .adapter("json", "io.archlens.adapter.out.json..")
             .adapter("compiler", "io.archlens.adapter.out.compiler..")
             .adapter("cache", "io.archlens.adapter.out.cache..")
             .withOptionalLayers(true)

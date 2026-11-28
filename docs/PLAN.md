@@ -19,6 +19,8 @@ the web adapter fans them out as SSE.
 ## Status
 - Phase 1 ✅ skeleton
 - Phase 2 ✅ ingest + static analysis → FactSheet (example: `docs/examples/shop-factsheet.json`)
+- Phase 3 ✅ pluggable LLM (claude-cli default; command, ollama, openai, anthropic), excerpts + budgets,
+  schema + semantic validation, repair loop; pipeline wired into `POST /api/analyses` (async)
 
 ## Assumptions
 
@@ -34,8 +36,9 @@ the web adapter fans them out as SSE.
    from `ARCHLENS_TOKEN_ENCRYPTION_KEY`. Never logged (custom `toString` masking + log filter).
 7. **Async execution** of analyses on a bounded virtual-thread executor in-process (no external queue)
    for v1; the port allows swapping for SQS later.
-8. **LLM model** configurable via `ARCHLENS_LLM_MODEL`; default is the latest Claude Sonnet. Phase 3 uses the
-   official Anthropic Java SDK inside the adapter only.
+8. **LLM provider is pluggable** (`ARCHLENS_LLM_PROVIDER`). Default `claude-cli` uses the locally installed Claude
+   Code CLI and its login (backend must run on the host for this). `ARCHLENS_LLM_MODEL` blank = provider default
+   (Anthropic API adapter: `claude-opus-5-5`). The Anthropic SDK is confined to its adapter.
 9. **Rate limiting** per IP with an in-process token bucket (Bucket4j) backed by Redis in Phase 6.
 10. **Frontend** served by nginx in Docker; dev uses Vite proxy to `localhost:8080`. Tailwind v4.
 11. **Testcontainers** tests run whenever Docker is available (`@Testcontainers(disabledWithoutDocker = true)`) —

@@ -1,22 +1,41 @@
 package io.archlens;
 
+import io.archlens.application.port.out.LlmPort;
+import io.archlens.testsupport.FakeGitHubServer;
+import io.archlens.testsupport.FakeLlm;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Boots the full app against real Postgres + Redis containers. */
+/**
+ * Boots the full app against real Postgres + Redis containers, a fake GitHub API serving the
+ * "shop" fixture, and a scripted LLM — then runs an analysis end to end over HTTP.
+ */
 @Testcontainers(disabledWithoutDocker = true)
+@AutoConfigureObservability(tracing = false)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ApplicationIT {
 
@@ -27,6 +46,35 @@ class ApplicationIT {
     @Container
     @ServiceConnection(name = "redis")
     static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
+    static final FakeGitHubServer GITHUB = startGitHub();
+
+    private static FakeGitHubServer startGitHub() {
+        try {
+            return new FakeGitHubServer("acme", "shop", "shop");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @DynamicPropertySource
+    static void github(DynamicPropertyRegistry registry) {
+        registry.add("archlens.github.api-url", () -> GITHUB.baseUri().toString());
+    }
+
+    @AfterAll
+    static void stopGitHub() {
+        GITHUB.close();
+    }
+
+    @TestConfiguration
+    static class FakeLlmConfig {
+        @Bean
+        @Primary
+        LlmPort fakeLlm() {
+            return new FakeLlm().thenAnswer(FakeLlm.shopDraft());
+        }
+    }
 
     @Autowired
     TestRestTemplate http;
@@ -50,12 +98,29 @@ class ApplicationIT {
     }
 
     @Test
-    void startAndFetchAnalysis() {
+    @SuppressWarnings("unchecked")
+    void analysisRunsEndToEnd() throws InterruptedException {
         var created = http.postForObject("/api/analyses", Map.of("repoUrl", "https://github.com/acme/shop"), Map.class);
         var id = (String) created.get("analysisId");
 
-        var fetched = http.getForObject("/api/analyses/" + id, Map.class);
+        Map<String, Object> analysis = Map.of();
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
+        while (Instant.now().isBefore(deadline)) {
+            analysis = http.getForObject("/api/analyses/" + id, Map.class);
+            if ("COMPLETED".equals(analysis.get("status")) || "FAILED".equals(analysis.get("status"))) break;
+            Thread.sleep(100);
+        }
 
-        assertThat(fetched).containsEntry("repo", "acme/shop").containsEntry("status", "QUEUED");
+        assertThat(analysis).containsEntry("status", "COMPLETED").containsEntry("repo", "acme/shop");
+        var graph = (Map<String, Object>) analysis.get("graph");
+        assertThat(graph).containsEntry("commitSha", "0123456789abcdef0123456789abcdef01234567");
+        var nodes = (List<Map<String, Object>>) graph.get("nodes");
+        assertThat(nodes).hasSize(18).anySatisfy(n -> assertThat(n).containsEntry("type", "external-system"));
+        assertThat((Map<String, Object>) analysis.get("generation")).containsEntry("attempts", 1).containsEntry("provider", "fake");
+    }
+
+    @Test
+    void prometheusEndpointIsExposed() {
+        assertThat(http.getForObject("/actuator/prometheus", String.class)).contains("application=\"archlens\"");
     }
 }

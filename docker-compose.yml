@@ -33,6 +33,11 @@ services:
     environment:
       ARCHLENS_DB_URL: jdbc:postgresql://postgres:5432/archlens
       ARCHLENS_REDIS_HOST: redis
+      # The claude CLI is not available inside the container. In Docker use ollama / openai /
+      # anthropic, or run the backend on the host for claude-cli (see docs/llm-providers.md).
+      ARCHLENS_OLLAMA_URL: ${ARCHLENS_OLLAMA_URL_FROM_DOCKER:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports: ["8080:8080"]
     depends_on:
       postgres: { condition: service_healthy }

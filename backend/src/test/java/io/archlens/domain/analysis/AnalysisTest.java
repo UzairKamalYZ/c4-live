@@ -20,12 +20,18 @@ class AnalysisTest {
         assertThat(analysis.currentStage()).isEmpty();
     }
 
+    private static final String SHA = "0123456789abcdef0123456789abcdef01234567";
+
     @Test
     void walksStagesInOrderAndCompletes() {
+        analysis.pinCommit(SHA);
         for (var stage : AnalysisStage.values()) {
             analysis.enterStage(stage);
             assertThat(analysis.status()).isEqualTo(AnalysisStatus.RUNNING);
         }
+        assertThatThrownBy(() -> analysis.complete(T0)).hasMessageContaining("without a model");
+        analysis.attachModel(new io.archlens.domain.model.C4Graph("acme/shop", SHA, T0, java.util.List.of(),
+                java.util.List.of(), java.util.List.of(), java.util.List.of()), null);
         analysis.complete(T0.plusSeconds(5));
 
         assertThat(analysis.status()).isEqualTo(AnalysisStatus.COMPLETED);
@@ -53,6 +59,15 @@ class AnalysisTest {
         assertThat(analysis.failureReason()).contains("GitHub returned 404");
         assertThatThrownBy(() -> analysis.enterStage(AnalysisStage.INGEST)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> analysis.fail("again", T0)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void modelMustMatchPinnedCommit() {
+        analysis.pinCommit(SHA);
+        var other = new io.archlens.domain.model.C4Graph("acme/shop", "f".repeat(40), T0, java.util.List.of(),
+                java.util.List.of(), java.util.List.of(), java.util.List.of());
+
+        assertThatThrownBy(() -> analysis.attachModel(other, null)).isInstanceOf(DomainException.class);
     }
 
     @Test

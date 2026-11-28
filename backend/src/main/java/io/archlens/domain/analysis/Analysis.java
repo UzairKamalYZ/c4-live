@@ -1,6 +1,9 @@
 package io.archlens.domain.analysis;
 
 import io.archlens.domain.DomainException;
+import io.archlens.domain.facts.FactSheet;
+import io.archlens.domain.model.C4Graph;
+import io.archlens.domain.model.GenerationStats;
 import io.archlens.domain.repo.RepoCoordinates;
 
 import java.time.Instant;
@@ -16,11 +19,15 @@ public final class Analysis {
     private final AnalysisId id;
     private final RepoCoordinates repo;
     private final Instant createdAt;
-    private AnalysisStatus status;
-    private AnalysisStage currentStage;
-    private String commitSha;
-    private String failureReason;
-    private Instant finishedAt;
+    // volatile: written by the pipeline thread, read by API requests
+    private volatile AnalysisStatus status;
+    private volatile AnalysisStage currentStage;
+    private volatile String commitSha;
+    private volatile String failureReason;
+    private volatile Instant finishedAt;
+    private volatile FactSheet facts;
+    private volatile C4Graph graph;
+    private volatile GenerationStats generationStats;
 
     private Analysis(AnalysisId id, RepoCoordinates repo, Instant createdAt) {
         this.id = Objects.requireNonNull(id);
@@ -49,10 +56,30 @@ public final class Analysis {
         this.commitSha = sha;
     }
 
+    public void attachFacts(FactSheet facts) {
+        requireNotTerminal();
+        if (commitSha == null || !commitSha.equals(facts.commitSha())) {
+            throw new DomainException("Fact sheet commit does not match the pinned commit");
+        }
+        this.facts = facts;
+    }
+
+    public void attachModel(C4Graph graph, GenerationStats stats) {
+        requireNotTerminal();
+        if (!graph.commitSha().equals(commitSha)) {
+            throw new DomainException("Model commit does not match the pinned commit");
+        }
+        this.graph = graph;
+        this.generationStats = stats;
+    }
+
     public void complete(Instant now) {
         requireNotTerminal();
         if (currentStage != AnalysisStage.COMPILE) {
             throw new DomainException("Analysis can only complete after the " + AnalysisStage.COMPILE + " stage");
+        }
+        if (graph == null) {
+            throw new DomainException("Analysis cannot complete without a model");
         }
         status = AnalysisStatus.COMPLETED;
         finishedAt = now;
@@ -79,4 +106,7 @@ public final class Analysis {
     public Optional<String> commitSha() { return Optional.ofNullable(commitSha); }
     public Optional<String> failureReason() { return Optional.ofNullable(failureReason); }
     public Optional<Instant> finishedAt() { return Optional.ofNullable(finishedAt); }
+    public Optional<FactSheet> facts() { return Optional.ofNullable(facts); }
+    public Optional<C4Graph> graph() { return Optional.ofNullable(graph); }
+    public Optional<GenerationStats> generationStats() { return Optional.ofNullable(generationStats); }
 }

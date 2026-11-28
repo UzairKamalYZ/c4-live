@@ -21,6 +21,8 @@
         <java.version>21</java.version>
         <archunit.version>1.5.1</archunit.version>
         <javaparser.version>3.28.2</javaparser.version>
+        <json-schema-validator.version>1.5.9</json-schema-validator.version>
+        <anthropic-java.version>3.14.0</anthropic-java.version>
     </properties>
 
     <dependencies>
@@ -76,6 +78,20 @@
         <dependency>
             <groupId>org.yaml</groupId>
             <artifactId>snakeyaml</artifactId>
+        </dependency>
+
+        <!-- LLM output validation (json adapter) -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>${json-schema-validator.version}</version>
+        </dependency>
+
+        <!-- Anthropic API provider (llm adapter only; optional at runtime) -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>${anthropic-java.version}</version>
         </dependency>
 
         <!-- Tests -->

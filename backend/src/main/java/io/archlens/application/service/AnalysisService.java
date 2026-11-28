@@ -10,19 +10,24 @@ import io.archlens.domain.repo.RepoCoordinates;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.Executor;
 
 /**
- * Entry point for analyses. In Phase 1 it only validates input and queues the analysis;
- * the pipeline (ingest → analyze → llm → validate → compile) is wired in later phases.
+ * Entry point for analyses: validates input, queues the analysis and hands it to the
+ * pipeline on a background executor. The token travels only in memory to that task.
  */
 public class AnalysisService implements StartAnalysisUseCase, GetAnalysisQuery {
 
     private final AnalysisRepositoryPort analyses;
     private final Clock clock;
+    private final Executor executor;
+    private final AnalysisPipeline pipeline;
 
-    public AnalysisService(AnalysisRepositoryPort analyses, Clock clock) {
+    public AnalysisService(AnalysisRepositoryPort analyses, Clock clock, Executor executor, AnalysisPipeline pipeline) {
         this.analyses = Objects.requireNonNull(analyses);
         this.clock = Objects.requireNonNull(clock);
+        this.executor = Objects.requireNonNull(executor);
+        this.pipeline = Objects.requireNonNull(pipeline);
     }
 
     @Override
@@ -30,6 +35,8 @@ public class AnalysisService implements StartAnalysisUseCase, GetAnalysisQuery {
         var repo = RepoCoordinates.fromUrl(command.repoUrl());
         var analysis = Analysis.queue(repo, clock.instant());
         analyses.save(analysis);
+        var token = command.token();
+        executor.execute(() -> pipeline.run(analysis.id(), token));
         return analysis.id();
     }
 

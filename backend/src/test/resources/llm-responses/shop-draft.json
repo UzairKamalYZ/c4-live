@@ -1,0 +1,45 @@
+{
+  "nodes": [
+    {"id": "customer", "name": "Customer", "level": "L1", "type": "person", "parent": null, "tech": "", "description": "Shops via the web frontend.", "paths": ["frontend/package.json"]},
+    {"id": "acme-shop", "name": "Acme Shop", "level": "L1", "type": "system", "parent": null, "tech": "Spring Boot, React", "description": "Online shop: orders and inventory.", "paths": ["pom.xml", "docker-compose.yml"]},
+    {"id": "shipping-provider", "name": "Shipping provider", "level": "L1", "type": "external-system", "parent": null, "tech": "HTTPS", "description": "External shipping API.", "paths": ["order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java"]},
+    {"id": "payments-provider", "name": "Payments provider", "level": "L1", "type": "external-system", "parent": null, "tech": "HTTPS", "description": "External payments API.", "paths": ["order-service/src/main/resources/application.yml"]},
+
+    {"id": "web", "name": "Web frontend", "level": "L2", "type": "container", "parent": "acme-shop", "tech": "React 18", "description": "Single-page shop UI.", "paths": ["frontend/package.json"]},
+    {"id": "order-service", "name": "Order service", "level": "L2", "type": "container", "parent": "acme-shop", "tech": "Spring Boot 3.3", "description": "Places and manages orders.", "paths": ["order-service/pom.xml"]},
+    {"id": "inventory-service", "name": "Inventory service", "level": "L2", "type": "container", "parent": "acme-shop", "tech": "Spring Boot 3.3", "description": "Tracks and reserves stock.", "paths": ["inventory-service/pom.xml"]},
+    {"id": "orders-db", "name": "Orders DB", "level": "L2", "type": "database", "parent": "acme-shop", "tech": "PostgreSQL 16", "description": "Orders and stock tables.", "paths": ["docker-compose.yml"]},
+    {"id": "cache", "name": "Cache", "level": "L2", "type": "database", "parent": "acme-shop", "tech": "Redis 7", "description": "Inventory cache.", "paths": ["docker-compose.yml"]},
+    {"id": "kafka", "name": "Kafka", "level": "L2", "type": "queue", "parent": "acme-shop", "tech": "Apache Kafka 3.7", "description": "Order events.", "paths": ["docker-compose.yml"]},
+
+    {"id": "order-controller", "name": "OrderController", "level": "L3", "type": "component", "parent": "order-service", "tech": "Spring MVC", "description": "REST API for orders.", "paths": ["order-service/src/main/java/com/acme/order/api/OrderController.java"]},
+    {"id": "order-domain-service", "name": "OrderService", "level": "L3", "type": "component", "parent": "order-service", "tech": "Spring", "description": "Order use cases.", "paths": ["order-service/src/main/java/com/acme/order/domain/OrderService.java"]},
+    {"id": "order-repository", "name": "OrderJpaRepository", "level": "L3", "type": "component", "parent": "order-service", "tech": "Spring Data JPA", "description": "Order persistence.", "paths": ["order-service/src/main/java/com/acme/order/infrastructure/OrderJpaRepository.java"]},
+    {"id": "inventory-client", "name": "InventoryClient", "level": "L3", "type": "component", "parent": "order-service", "tech": "OpenFeign", "description": "Calls the inventory service.", "paths": ["order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java"]},
+    {"id": "order-events-publisher", "name": "OrderEventsPublisher", "level": "L3", "type": "component", "parent": "order-service", "tech": "Spring Kafka", "description": "Publishes order events.", "paths": ["order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java"]},
+    {"id": "stock-controller", "name": "StockController", "level": "L3", "type": "component", "parent": "inventory-service", "tech": "Spring MVC", "description": "REST API for stock.", "paths": ["inventory-service/src/main/java/com/acme/inventory/StockController.java"]},
+    {"id": "stock-repository", "name": "StockRepository", "level": "L3", "type": "component", "parent": "inventory-service", "tech": "Spring JDBC", "description": "Stock persistence.", "paths": ["inventory-service/src/main/java/com/acme/inventory/StockRepository.java"]},
+    {"id": "order-events-listener", "name": "OrderEventsListener", "level": "L3", "type": "component", "parent": "inventory-service", "tech": "Spring Kafka", "description": "Consumes order events.", "paths": ["inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java"]}
+  ],
+  "edges": [
+    {"from": "customer", "to": "acme-shop", "kind": "rest", "label": "Buys products", "evidence": ["frontend/package.json"]},
+    {"from": "acme-shop", "to": "shipping-provider", "kind": "rest", "label": "Ships orders", "evidence": ["order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java"]},
+    {"from": "acme-shop", "to": "payments-provider", "kind": "rest", "label": "Takes payments", "evidence": ["order-service/src/main/resources/application.yml"]},
+    {"from": "customer", "to": "web", "kind": "rest", "label": "Uses", "evidence": ["frontend/package.json"]},
+    {"from": "web", "to": "order-service", "kind": "rest", "label": "Places orders (/api/orders)", "evidence": ["docker-compose.yml"]},
+    {"from": "order-service", "to": "inventory-service", "kind": "rest", "label": "Reserves stock (POST /api/stock/reserve)", "evidence": ["order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java"]},
+    {"from": "order-service", "to": "orders-db", "kind": "db", "label": "Reads/writes orders", "evidence": ["order-service/src/main/resources/application.yml"]},
+    {"from": "inventory-service", "to": "orders-db", "kind": "db", "label": "Updates stock", "evidence": ["inventory-service/src/main/resources/application.properties"]},
+    {"from": "inventory-service", "to": "cache", "kind": "db", "label": "Caches stock", "evidence": ["inventory-service/src/main/resources/application.properties"]},
+    {"from": "order-service", "to": "kafka", "kind": "event", "label": "Publishes order-events", "evidence": ["order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java"]},
+    {"from": "kafka", "to": "inventory-service", "kind": "event", "label": "Delivers order-events", "evidence": ["inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java"]},
+    {"from": "order-service", "to": "shipping-provider", "kind": "rest", "label": "Creates shipments", "evidence": ["order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java"]},
+    {"from": "order-service", "to": "payments-provider", "kind": "rest", "label": "Charges payments", "evidence": ["order-service/src/main/resources/application.yml"]},
+    {"from": "order-controller", "to": "order-domain-service", "kind": "depends-on", "label": "Delegates", "evidence": ["order-service/src/main/java/com/acme/order/api/OrderController.java"]},
+    {"from": "order-domain-service", "to": "order-repository", "kind": "depends-on", "label": "Persists", "evidence": ["order-service/src/main/java/com/acme/order/domain/OrderService.java"]},
+    {"from": "order-domain-service", "to": "inventory-client", "kind": "depends-on", "label": "Reserves stock", "evidence": ["order-service/src/main/java/com/acme/order/domain/OrderService.java"]},
+    {"from": "order-domain-service", "to": "order-events-publisher", "kind": "depends-on", "label": "Emits events", "evidence": ["order-service/src/main/java/com/acme/order/domain/OrderService.java"]},
+    {"from": "stock-controller", "to": "stock-repository", "kind": "depends-on", "label": "Reserves", "evidence": ["inventory-service/src/main/java/com/acme/inventory/StockController.java"]}
+  ],
+  "unknowns": ["How the web frontend authenticates customers is not visible in the repository."]
+}

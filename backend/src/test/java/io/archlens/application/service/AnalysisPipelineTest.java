@@ -1,0 +1,102 @@
+package io.archlens.application.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.archlens.adapter.out.analysis.DefaultExtractors;
+import io.archlens.adapter.out.json.JacksonC4JsonCodec;
+import io.archlens.adapter.out.persistence.InMemoryAnalysisRepository;
+import io.archlens.application.port.in.StartAnalysisUseCase.StartAnalysisCommand;
+import io.archlens.application.port.out.LlmPort.LlmException;
+import io.archlens.application.port.out.SourceRepositoryPort;
+import io.archlens.application.port.out.SourceRepositoryPort.Failure;
+import io.archlens.application.port.out.SourceRepositoryPort.SourceAccessException;
+import io.archlens.domain.analysis.AnalysisStage;
+import io.archlens.domain.analysis.AnalysisStatus;
+import io.archlens.domain.prompt.LlmBudget;
+import io.archlens.domain.repo.AccessToken;
+import io.archlens.domain.source.IngestLimits;
+import io.archlens.testsupport.FakeLlm;
+import io.archlens.testsupport.SampleRepos;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Whole pipeline with a fake GitHub (fixture snapshot) and a fake LLM, run synchronously. */
+class AnalysisPipelineTest {
+
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-28T10:00:00Z"), ZoneOffset.UTC);
+
+    private final InMemoryAnalysisRepository repository = new InMemoryAnalysisRepository();
+    private final AtomicReference<AccessToken> tokenSeen = new AtomicReference<>();
+
+    private AnalysisService service(SourceRepositoryPort source, FakeLlm llm) {
+        var facts = new FactSheetService(source, new StaticAnalysisService(DefaultExtractors.all(new ObjectMapper())),
+                IngestLimits.defaults());
+        var modeling = new ModelGenerationService(llm, new JacksonC4JsonCodec(new ObjectMapper()), LlmBudget.defaults(), CLOCK);
+        var pipeline = new AnalysisPipeline(repository, facts, modeling, CLOCK);
+        return new AnalysisService(repository, CLOCK, Runnable::run, pipeline); // synchronous executor
+    }
+
+    private SourceRepositoryPort fixtureSource() {
+        return (repo, token, limits) -> {
+            tokenSeen.set(token);
+            return SampleRepos.snapshot("shop");
+        };
+    }
+
+    @Test
+    void completesWithModelFactsAndStats() {
+        var service = service(fixtureSource(), new FakeLlm().thenAnswer(FakeLlm.shopDraft()));
+
+        var id = service.start(new StartAnalysisCommand("https://github.com/acme/shop", AccessToken.of("ghp_user")));
+
+        var analysis = service.find(id).orElseThrow();
+        assertThat(analysis.status()).isEqualTo(AnalysisStatus.COMPLETED);
+        assertThat(analysis.currentStage()).contains(AnalysisStage.COMPILE);
+        assertThat(analysis.commitSha()).contains(SampleRepos.SHA);
+        assertThat(analysis.facts()).isPresent();
+        assertThat(analysis.graph().orElseThrow().nodes()).hasSize(18);
+        assertThat(analysis.generationStats().orElseThrow().attempts()).isEqualTo(1);
+        assertThat(analysis.finishedAt()).contains(CLOCK.instant());
+        assertThat(tokenSeen.get().reveal()).contains("ghp_user");
+    }
+
+    @Test
+    void ingestFailureFailsAnalysisWithUserFacingReason() {
+        SourceRepositoryPort source = (r, t, l) -> {
+            throw new SourceAccessException(Failure.NOT_FOUND, "Repository not found");
+        };
+        var service = service(source, new FakeLlm().thenAnswer(FakeLlm.shopDraft()));
+
+        var analysis = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/nope", null))).orElseThrow();
+
+        assertThat(analysis.status()).isEqualTo(AnalysisStatus.FAILED);
+        assertThat(analysis.currentStage()).contains(AnalysisStage.INGEST);
+        assertThat(analysis.failureReason()).contains("Repository not found");
+    }
+
+    @Test
+    void invalidModelFailsAtLlmStageWithFirstError() {
+        var service = service(fixtureSource(), new FakeLlm().thenAnswer("{\"nodes\":[],\"edges\":[],\"unknowns\":[]}"));
+
+        var analysis = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/shop", null))).orElseThrow();
+
+        assertThat(analysis.status()).isEqualTo(AnalysisStatus.FAILED);
+        assertThat(analysis.currentStage()).contains(AnalysisStage.LLM);
+        assertThat(analysis.failureReason().orElseThrow()).contains("after 3 attempts").contains("schema:");
+        assertThat(analysis.facts()).isPresent(); // facts survive for diagnosis
+    }
+
+    @Test
+    void providerErrorIsReported() {
+        var service = service(fixtureSource(), new FakeLlm().thenFail(new LlmException("claude-cli exited with code 1: not logged in", false)));
+
+        var analysis = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/shop", null))).orElseThrow();
+
+        assertThat(analysis.failureReason()).contains("LLM provider error: claude-cli exited with code 1: not logged in");
+    }
+}
