@@ -32,13 +32,14 @@ class AnalysisPipelineTest {
 
     private final InMemoryAnalysisRepository repository = new InMemoryAnalysisRepository();
     private final AtomicReference<AccessToken> tokenSeen = new AtomicReference<>();
+    private final java.util.List<io.archlens.domain.analysis.AnalysisEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private AnalysisService service(SourceRepositoryPort source, FakeLlm llm) {
         var facts = new FactSheetService(source, new StaticAnalysisService(DefaultExtractors.all(new ObjectMapper())),
                 IngestLimits.defaults());
         var modeling = new ModelGenerationService(llm, new JacksonC4JsonCodec(new ObjectMapper()), LlmBudget.defaults(), CLOCK);
         var compilation = new ModelCompilationService(io.archlens.adapter.out.compiler.DefaultCompilers.all());
-        var pipeline = new AnalysisPipeline(repository, facts, modeling, compilation, CLOCK);
+        var pipeline = new AnalysisPipeline(repository, facts, modeling, compilation, events::add, CLOCK);
         return new AnalysisService(repository, CLOCK, Runnable::run, pipeline); // synchronous executor
     }
 
@@ -68,6 +69,18 @@ class AnalysisPipelineTest {
         assertThat(artifacts.documents()).containsOnlyKeys(io.archlens.domain.model.ExportFormat.values());
         assertThat(artifacts.mermaidView("context")).hasValueSatisfying(m -> assertThat(m).startsWith("C4Context"));
         assertThat(tokenSeen.get().reveal()).contains("ghp_user");
+
+        assertThat(events).extracting(e -> e.type().wire() + ":" + (e.stage() == null ? "" : e.stage().name()))
+                .filteredOn(s -> !s.startsWith("progress"))
+                .containsExactly("stage-started:INGEST", "stage-completed:INGEST", "stage-started:ANALYZE",
+                        "stage-completed:ANALYZE", "stage-started:LLM", "stage-completed:LLM", "stage-started:VALIDATE",
+                        "stage-completed:VALIDATE", "stage-started:COMPILE", "stage-completed:COMPILE", "completed:COMPILE");
+        assertThat(events).filteredOn(e -> e.type() == io.archlens.domain.analysis.AnalysisEvent.Type.STAGE_COMPLETED)
+                .allSatisfy(e -> assertThat(e.durationMs()).isNotNull().isNotNegative());
+        assertThat(events).filteredOn(e -> e.type() == io.archlens.domain.analysis.AnalysisEvent.Type.PROGRESS)
+                .extracting(io.archlens.domain.analysis.AnalysisEvent::message)
+                .anyMatch(m -> m.startsWith("Attempt 1/3")).anyMatch(m -> m.startsWith("Valid model"));
+        assertThat(events.get(1).message()).contains("files at 0123456789ab");
     }
 
     @Test
@@ -82,6 +95,9 @@ class AnalysisPipelineTest {
         assertThat(analysis.status()).isEqualTo(AnalysisStatus.FAILED);
         assertThat(analysis.currentStage()).contains(AnalysisStage.INGEST);
         assertThat(analysis.failureReason()).contains("Repository not found");
+        assertThat(events.getLast().type()).isEqualTo(io.archlens.domain.analysis.AnalysisEvent.Type.FAILED);
+        assertThat(events.getLast().stage()).isEqualTo(AnalysisStage.INGEST);
+        assertThat(events.getLast().message()).isEqualTo("Repository not found");
     }
 
     @Test

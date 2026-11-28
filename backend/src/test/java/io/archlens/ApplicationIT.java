@@ -129,6 +129,17 @@ class ApplicationIT {
         assertThat(dsl).startsWith("workspace");
         var bad = http.getForEntity("/api/analyses/" + id + "/export?format=svg", String.class);
         assertThat(bad.getStatusCode().value()).isEqualTo(400);
+
+        // SSE: after completion the stream replays the full history and closes
+        var sse = http.exchange(org.springframework.http.RequestEntity.get("/api/analyses/" + id + "/events")
+                .accept(org.springframework.http.MediaType.TEXT_EVENT_STREAM).build(), String.class);
+        assertThat(sse.getHeaders().getContentType().toString()).startsWith("text/event-stream");
+        assertThat(sse.getBody())
+                .contains("event:stage-started", "event:stage-completed", "event:progress", "\"stage\":\"LLM\"")
+                .contains("event:completed")
+                .contains("\"durationMs\":");
+        assertThat(http.getForEntity("/api/analyses/" + java.util.UUID.randomUUID() + "/events", String.class)
+                .getStatusCode().value()).isEqualTo(404);
     }
 
     @Test

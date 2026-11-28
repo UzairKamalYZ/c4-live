@@ -49,11 +49,18 @@ public class ModelGenerationService {
     }
 
     public Result generate(FactSheet facts, SourceSnapshot snapshot) {
+        return generate(facts, snapshot, message -> { });
+    }
+
+    /** @param progress receives short human-readable updates (shown live in the UI) */
+    public Result generate(FactSheet facts, SourceSnapshot snapshot, java.util.function.Consumer<String> progress) {
         String factsJson = codec.toJson(facts);
         String schema = codec.draftSchema();
         var excerpts = ExcerptSelector.select(snapshot, facts, budget.excerptTokenBudget());
         Prompt prompt = fitToBudget(facts, factsJson, excerpts, schema);
         var validator = new C4GraphValidator(snapshot.paths());
+        progress.accept("Prompt ready: ~" + prompt.estimatedTokens() + " tokens, " + excerpts.size()
+                + " source excerpts, provider " + llm.provider());
 
         int maxAttempts = 1 + budget.maxRepairAttempts();
         int estimatedIn = 0, tokensIn = 0, tokensOut = 0;
@@ -74,6 +81,8 @@ public class ModelGenerationService {
 
             LOG.log(System.Logger.Level.INFO, "LLM attempt {0}/{1} via {2} for {3}: ~{4} input tokens, {5} excerpts",
                     attempt, maxAttempts, llm.provider(), facts.repo(), estimate, excerpts.size());
+            progress.accept(attempt == 1 ? "Attempt 1/" + maxAttempts + ": asking " + llm.provider() + " for the C4 model"
+                    : "Attempt " + attempt + "/" + maxAttempts + ": asking " + llm.provider() + " to repair " + errors.size() + " error(s)");
             LlmCompletion completion = call(current, schema);
             model = completion.model();
             estimatedIn += estimate;
@@ -83,11 +92,13 @@ public class ModelGenerationService {
             errors = check(completion.text(), validator);
             if (errors.isEmpty()) {
                 C4Draft draft = codec.parseDraft(completion.text()).draft().orElseThrow().normalized();
+                progress.accept("Valid model: " + draft.nodes().size() + " elements, " + draft.edges().size() + " relationships");
                 var stats = new GenerationStats(llm.provider(), model, attempt, estimatedIn, tokensIn, tokensOut, excerpts.size());
                 return new Result(draft.toGraph(facts.repo(), facts.commitSha(), clock.instant()), stats);
             }
             LOG.log(System.Logger.Level.WARNING, "LLM attempt {0} invalid ({1} errors), first: {2}",
                     attempt, errors.size(), errors.getFirst());
+            progress.accept("Attempt " + attempt + " invalid: " + errors.size() + " error(s), e.g. " + errors.getFirst());
             current = PromptBuilder.repair(prompt, completion.text(),
                     errors.subList(0, Math.min(errors.size(), MAX_ERRORS_IN_REPAIR)));
         }

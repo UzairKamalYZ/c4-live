@@ -24,6 +24,8 @@ the web adapter fans them out as SSE.
   Live check: real Claude CLI produced a valid model of the sample repo on attempt 1 (`docs/examples/shop-graph.live.json`)
 - Phase 4 ✅ deterministic compilers: Mermaid (per view, GitHub links), Structurizr DSL, C4-PlantUML, Markdown report;
   `GET /api/analyses/{id}/export?format=mermaid|structurizr|plantuml|md[&view=]` (examples in `docs/examples/`)
+- Phase 5 ✅ SSE progress (`GET /api/analyses/{id}/events`, replay + heartbeats, per-stage metrics); UI with live
+  steps, L1/L2/L3 tabs, container zoom, GitHub-linked elements, exports + copy Mermaid (screenshots in `docs/examples/`)
 
 ## Assumptions
 

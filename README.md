@@ -4,8 +4,10 @@ Living C4 architecture maps for GitHub repositories: paste a repo URL, get Conte
 Component diagrams grounded in file-path evidence, drift violations against your architecture rules,
 and a per-commit history with diffs.
 
-> Status: **Phases 1–4 done**: ingest, static analysis, LLM modelling and Mermaid / Structurizr / PlantUML / Markdown
-> export work end to end. The UI comes next.
+> Status: **Phases 1–5 done**: paste a repo URL in the UI, watch the pipeline live, browse L1/L2/L3 diagrams and
+> export Mermaid / Structurizr / PlantUML / Markdown. Persistence/history and drift rules come next.
+
+![ArchLens containers view](docs/examples/ui-containers.png)
 > See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap.
 
 ## Quick start
@@ -42,5 +44,6 @@ docker compose up -d postgres redis
 ```
 
 Tests: `(cd backend && ./mvnw verify)` and `(cd frontend && npm test)`.
+Full stack without GitHub or LLM costs: [`docs/offline-demo.md`](docs/offline-demo.md).
 
 Architecture and conventions: [`CLAUDE.md`](CLAUDE.md).

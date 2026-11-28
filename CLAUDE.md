@@ -7,7 +7,7 @@ detects architecture drift and tracks the model per commit. See `docs/PLAN.md` f
 
 ```
 backend/    Java 21, Spring Boot 3.5, Maven — hexagonal + DDD
-frontend/   React 19 + TypeScript + Vite + Tailwind v4 (Mermaid from Phase 5)
+frontend/   React 19 + TypeScript + Vite + Tailwind v4, Mermaid 12 + DOMPurify
 docs/       Plan, ADRs
 docker-compose.yml   postgres, redis, backend, frontend
 .github/workflows/ci.yml   build + test both apps, build images
@@ -31,13 +31,14 @@ io.archlens
 │   ├── port/out/           Outbound ports (interfaces) — LlmPort, SourceRepositoryPort, AnalysisRepositoryPort…
 │   └── service/            Use-case implementations (plain classes)
 ├── adapter/
-│   ├── in/web/             REST/SSE controllers, DTOs, exception mapping. Translation only.
+│   ├── in/web/             REST + SSE controllers (AnalysisEventsController), DTOs, exception mapping.
 │   └── out/<tech>/         persistence, github, analysis, llm, compiler, cache — implement outbound ports
 │       ├── github/         GitHubSourceRepository (REST: repo → commit → tree → contents)
 │       ├── llm/            LlmPort impls: CommandLineLlm (+ClaudeCli preset), OllamaLlm, OpenAiCompatibleLlm,
 │       │                   AnthropicApiLlm (official SDK), MeteredLlm, LlmProviderFactory (the only switch)
 │       ├── json/           JacksonC4JsonCodec: FactSheet JSON, JSON Schema validation, LLM text → C4Draft
 │       ├── compiler/       ModelCompiler impls: Mermaid C4, C4-PlantUML, Structurizr DSL, Markdown report
+│       ├── metrics/        MeteredEventPublisher: per-stage timers, outcome counters
 │       └── analysis/       FactExtractor impls: Maven, Gradle, npm, Go, Java (JavaParser), Spring config,
 │                           Dockerfile/compose, Kubernetes/Helm, OpenAPI, Terraform/CDK
 └── config/                 Composition root: the only place that wires adapters to services
@@ -122,4 +123,9 @@ docker compose up --build     # UI http://localhost:3000, API http://localhost:8
 - New outbound integration = new port interface in `application.port.out` + adapter in `adapter.out.<tech>` + wiring in `config`
   + add the adapter to the onion rule in `HexagonalArchitectureTest`.
 - Logs are structured JSON (`logging.structured.format.console`, default `ecs`).
-- Frontend: strict TS, API calls only through `src/api/client.ts`.
+- Frontend: strict TS, API calls only through `src/api/client.ts`; SSE only through `src/api/events.ts`.
+- Mermaid SVG is always passed through `sanitizeSvg` (DOMPurify; only github.com links survive). Mermaid's C4
+  renderer ignores `$link`, so element→GitHub links are wired by `wireLinks` from `githubFileUrl` permalinks.
+- Progress UI state is a pure reducer over SSE events (`analysis/progress.ts`); the server replays history on
+  every (re)connect, so the reducer resets on the first event of a connection.
+- Offline full-stack demo / manual E2E: `docs/offline-demo.md`.

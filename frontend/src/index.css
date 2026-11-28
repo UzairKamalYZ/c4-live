@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+/* Mermaid sets a fixed max-width on its SVG; let the zoom wrapper control the size. */
+.diagram svg {
+  max-width: none !important;
+  width: 100%;
+  height: auto;
+}
