@@ -1,0 +1,86 @@
+' ArchLens C4 model for acme/shop @ 0123456789abcdef0123456789abcdef01234567
+' Generated deterministically from the validated graph.
+
+@startuml context
+!include <C4/C4_Context>
+title System Context: acme/shop
+Person(customer, "Customer", "Shop user who browses and places orders via the web frontend.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/frontend/package.json")
+System(acme_shop, "Acme Shop", "Sample microservices shop handling orders and inventory.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/README.md")
+System_Ext(shipping_api, "Shipping API", "External shipping provider at api.shipping.example.com/v2 used to create shipments.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java")
+System_Ext(payments_api, "Payments API", "External payments provider configured via payments.base-url, no calling code found.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/resources/application.yml")
+Rel(customer, acme_shop, "Uses the shop web UI", "rest")
+Rel(acme_shop, shipping_api, "Creates shipment (POST /shipments/{id})", "rest")
+Rel(acme_shop, payments_api, "Configured payments base URL", "rest")
+SHOW_LEGEND()
+@enduml
+
+@startuml containers_acme-shop
+!include <C4/C4_Container>
+title Containers: Acme Shop
+Person(customer, "Customer", "Shop user who browses and places orders via the web frontend.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/frontend/package.json")
+System_Ext(shipping_api, "Shipping API", "External shipping provider at api.shipping.example.com/v2 used to create shipments.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java")
+System_Ext(payments_api, "Payments API", "External payments provider configured via payments.base-url, no calling code found.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/resources/application.yml")
+System_Boundary(acme_shop, "Acme Shop") {
+  Container(web, "Web Frontend", "React 18, Vite, TypeScript", "Single-page web app served on port 3000.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/frontend/package.json")
+  Container(order_service, "Order Service", "Spring Boot 3.3.4, Spring MVC, JPA, OpenFeign, Kafka", "Manages orders via REST API (/api/orders), reserves stock and publishes order events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/pom.xml")
+  Container(inventory_service, "Inventory Service", "Spring Boot 3.3.4, Spring MVC, JDBC, Kafka, Redis", "Manages stock reservations (/api/stock/reserve) and consumes order events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/pom.xml")
+  ContainerDb(orders_db, "Orders Database", "PostgreSQL 16", "Database 'orders', shared by order-service and inventory-service.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+  ContainerDb(cache, "Cache", "Redis 7", "Redis cache configured for inventory-service.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+  ContainerQueue(kafka, "Kafka Broker", "Apache Kafka 3.7", "Message broker carrying topics order-events and order-cancellations.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+}
+Rel(customer, web, "Uses the shop web UI", "rest")
+Rel(order_service, shipping_api, "Creates shipment (POST /shipments/{id})", "rest")
+Rel(order_service, payments_api, "Configured payments base URL", "rest")
+Rel(order_service, inventory_service, "Reserves stock (POST /api/stock/reserve)", "rest")
+Rel(order_service, orders_db, "Reads/writes orders (JPA)", "db")
+Rel(order_service, kafka, "Publishes order placed (order-events)", "event")
+Rel(inventory_service, orders_db, "Updates stock table (JDBC, shared DB)", "db")
+Rel(inventory_service, cache, "Uses Redis cache", "db")
+Rel(kafka, inventory_service, "Delivers order-events and order-cancellations", "event")
+SHOW_LEGEND()
+@enduml
+
+@startuml components_order-service
+!include <C4/C4_Component>
+title Components: Order Service
+System_Ext(shipping_api, "Shipping API", "External shipping provider at api.shipping.example.com/v2 used to create shipments.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java")
+Container(inventory_service, "Inventory Service", "Spring Boot 3.3.4, Spring MVC, JDBC, Kafka, Redis", "Manages stock reservations (/api/stock/reserve) and consumes order events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/pom.xml")
+ContainerDb(orders_db, "Orders Database", "PostgreSQL 16", "Database 'orders', shared by order-service and inventory-service.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+ContainerQueue(kafka, "Kafka Broker", "Apache Kafka 3.7", "Message broker carrying topics order-events and order-cancellations.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+Container_Boundary(order_service, "Order Service") {
+  Component(order_controller, "OrderController", "Spring MVC", "REST endpoints to list, get, place and cancel orders.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/api/OrderController.java")
+  Component(order_service_domain, "OrderService", "Spring", "Order business logic: reserves stock, persists orders, publishes events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/domain/OrderService.java")
+  Component(order_jpa_repository, "OrderJpaRepository", "Spring Data JPA", "JPA repository for Order entities.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/OrderJpaRepository.java")
+  Component(inventory_client, "InventoryClient", "Spring Cloud OpenFeign", "Feign client calling inventory-service stock reservation.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java")
+  Component(order_events_publisher, "OrderEventsPublisher", "Spring Kafka", "Publishes placed orders to Kafka topic order-events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java")
+  Component(shipping_gateway, "ShippingGateway", "Spring RestClient", "Creates shipments via external shipping API.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java")
+}
+Rel(order_controller, order_service_domain, "Delegates order operations", "depends-on")
+Rel(order_service_domain, order_jpa_repository, "Persists and loads orders", "depends-on")
+Rel(order_service_domain, inventory_client, "Reserves stock before saving order", "depends-on")
+Rel(order_service_domain, order_events_publisher, "Publishes order placed event", "depends-on")
+Rel(order_jpa_repository, orders_db, "Order CRUD (JPA)", "db")
+Rel(inventory_client, inventory_service, "Reserves stock (POST /api/stock/reserve)", "rest")
+Rel(order_events_publisher, kafka, "Order placed (topic order-events)", "event")
+Rel(shipping_gateway, shipping_api, "Creates shipment (POST /shipments/{id})", "rest")
+SHOW_LEGEND()
+@enduml
+
+@startuml components_inventory-service
+!include <C4/C4_Component>
+title Components: Inventory Service
+Container(order_service, "Order Service", "Spring Boot 3.3.4, Spring MVC, JPA, OpenFeign, Kafka", "Manages orders via REST API (/api/orders), reserves stock and publishes order events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/pom.xml")
+ContainerDb(orders_db, "Orders Database", "PostgreSQL 16", "Database 'orders', shared by order-service and inventory-service.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+ContainerQueue(kafka, "Kafka Broker", "Apache Kafka 3.7", "Message broker carrying topics order-events and order-cancellations.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+Container_Boundary(inventory_service, "Inventory Service") {
+  Component(stock_controller, "StockController", "Spring MVC", "REST endpoint to reserve stock.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/src/main/java/com/acme/inventory/StockController.java")
+  Component(stock_repository, "StockRepository", "Spring JDBC", "Decrements stock quantities via JdbcTemplate.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/src/main/java/com/acme/inventory/StockRepository.java")
+  Component(order_events_listener, "OrderEventsListener", "Spring Kafka", "Consumes order-events and order-cancellations to update projections.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java")
+}
+Rel(order_service, stock_controller, "Reserves stock (POST /api/stock/reserve)", "rest")
+Rel(kafka, order_events_listener, "order-events, order-cancellations (group inventory)", "event")
+Rel(stock_controller, stock_repository, "Reserves stock quantity", "depends-on")
+Rel(stock_repository, orders_db, "Updates stock table (SQL)", "db")
+SHOW_LEGEND()
+@enduml
+

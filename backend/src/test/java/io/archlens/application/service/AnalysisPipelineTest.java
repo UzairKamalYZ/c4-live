@@ -37,7 +37,8 @@ class AnalysisPipelineTest {
         var facts = new FactSheetService(source, new StaticAnalysisService(DefaultExtractors.all(new ObjectMapper())),
                 IngestLimits.defaults());
         var modeling = new ModelGenerationService(llm, new JacksonC4JsonCodec(new ObjectMapper()), LlmBudget.defaults(), CLOCK);
-        var pipeline = new AnalysisPipeline(repository, facts, modeling, CLOCK);
+        var compilation = new ModelCompilationService(io.archlens.adapter.out.compiler.DefaultCompilers.all());
+        var pipeline = new AnalysisPipeline(repository, facts, modeling, compilation, CLOCK);
         return new AnalysisService(repository, CLOCK, Runnable::run, pipeline); // synchronous executor
     }
 
@@ -62,6 +63,10 @@ class AnalysisPipelineTest {
         assertThat(analysis.graph().orElseThrow().nodes()).hasSize(18);
         assertThat(analysis.generationStats().orElseThrow().attempts()).isEqualTo(1);
         assertThat(analysis.finishedAt()).contains(CLOCK.instant());
+        var artifacts = analysis.artifacts().orElseThrow();
+        assertThat(artifacts.views()).extracting(v -> v.key()).startsWith("context", "containers:acme-shop");
+        assertThat(artifacts.documents()).containsOnlyKeys(io.archlens.domain.model.ExportFormat.values());
+        assertThat(artifacts.mermaidView("context")).hasValueSatisfying(m -> assertThat(m).startsWith("C4Context"));
         assertThat(tokenSeen.get().reveal()).contains("ghp_user");
     }
 

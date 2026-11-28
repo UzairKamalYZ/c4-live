@@ -1,0 +1,15 @@
+C4Component
+  title Components: Inventory Service
+  Container(order_service, "Order Service", "Spring Boot 3.3.4, Spring MVC, JPA, OpenFeign, Kafka", "Manages orders via REST API (/api/orders), reserves stock and publishes order events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/pom.xml")
+  ContainerDb(orders_db, "Orders Database", "PostgreSQL 16", "Database 'orders', shared by order-service and inventory-service.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+  ContainerQueue(kafka, "Kafka Broker", "Apache Kafka 3.7", "Message broker carrying topics order-events and order-cancellations.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+  Container_Boundary(inventory_service, "Inventory Service") {
+    Component(stock_controller, "StockController", "Spring MVC", "REST endpoint to reserve stock.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/src/main/java/com/acme/inventory/StockController.java")
+    Component(stock_repository, "StockRepository", "Spring JDBC", "Decrements stock quantities via JdbcTemplate.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/src/main/java/com/acme/inventory/StockRepository.java")
+    Component(order_events_listener, "OrderEventsListener", "Spring Kafka", "Consumes order-events and order-cancellations to update projections.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java")
+  }
+  Rel(order_service, stock_controller, "Reserves stock (POST /api/stock/reserve)", "rest")
+  Rel(kafka, order_events_listener, "order-events, order-cancellations (group inventory)", "event")
+  Rel(stock_controller, stock_repository, "Reserves stock quantity", "depends-on")
+  Rel(stock_repository, orders_db, "Updates stock table (SQL)", "db")
+  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")

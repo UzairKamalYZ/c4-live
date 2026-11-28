@@ -1,0 +1,23 @@
+C4Container
+  title Containers: Acme Shop
+  Person(customer, "Customer", "Shop user who browses and places orders via the web frontend.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/frontend/package.json")
+  System_Ext(shipping_api, "Shipping API", "External shipping provider at api.shipping.example.com/v2 used to create shipments.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java")
+  System_Ext(payments_api, "Payments API", "External payments provider configured via payments.base-url, no calling code found.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/resources/application.yml")
+  System_Boundary(acme_shop, "Acme Shop") {
+    Container(web, "Web Frontend", "React 18, Vite, TypeScript", "Single-page web app served on port 3000.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/frontend/package.json")
+    Container(order_service, "Order Service", "Spring Boot 3.3.4, Spring MVC, JPA, OpenFeign, Kafka", "Manages orders via REST API (/api/orders), reserves stock and publishes order events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/pom.xml")
+    Container(inventory_service, "Inventory Service", "Spring Boot 3.3.4, Spring MVC, JDBC, Kafka, Redis", "Manages stock reservations (/api/stock/reserve) and consumes order events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/pom.xml")
+    ContainerDb(orders_db, "Orders Database", "PostgreSQL 16", "Database 'orders', shared by order-service and inventory-service.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+    ContainerDb(cache, "Cache", "Redis 7", "Redis cache configured for inventory-service.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+    ContainerQueue(kafka, "Kafka Broker", "Apache Kafka 3.7", "Message broker carrying topics order-events and order-cancellations.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+  }
+  Rel(customer, web, "Uses the shop web UI", "rest")
+  Rel(order_service, shipping_api, "Creates shipment (POST /shipments/{id})", "rest")
+  Rel(order_service, payments_api, "Configured payments base URL", "rest")
+  Rel(order_service, inventory_service, "Reserves stock (POST /api/stock/reserve)", "rest")
+  Rel(order_service, orders_db, "Reads/writes orders (JPA)", "db")
+  Rel(order_service, kafka, "Publishes order placed (order-events)", "event")
+  Rel(inventory_service, orders_db, "Updates stock table (JDBC, shared DB)", "db")
+  Rel(inventory_service, cache, "Uses Redis cache", "db")
+  Rel(kafka, inventory_service, "Delivers order-events and order-cancellations", "event")
+  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")

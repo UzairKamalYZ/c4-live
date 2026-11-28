@@ -4,7 +4,8 @@ Living C4 architecture maps for GitHub repositories: paste a repo URL, get Conte
 Component diagrams grounded in file-path evidence, drift violations against your architecture rules,
 and a per-commit history with diffs.
 
-> Status: **Phase 3: ingest, static analysis and LLM modelling work end to end** (compilers and UI follow).
+> Status: **Phases 1–4 done**: ingest, static analysis, LLM modelling and Mermaid / Structurizr / PlantUML / Markdown
+> export work end to end. The UI comes next.
 > See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap.
 
 ## Quick start
@@ -26,6 +27,9 @@ curl -s -XPOST localhost:8080/api/analyses -H 'content-type: application/json' \
      -d '{"repoUrl":"https://github.com/spring-projects/spring-petclinic"}'
 curl -s localhost:8080/api/analyses/<analysisId> | jq '.status, .generation, .graph.nodes[].id'
 ```
+
+Exports: `GET /api/analyses/<id>/export?format=mermaid|structurizr|plantuml|md` (Mermaid also takes
+`&view=context|containers:<system>|components:<container>`). See [`docs/examples/`](docs/examples/) for real output.
 
 Other providers (Ollama, OpenAI-compatible, Anthropic API, any CLI): [`docs/llm-providers.md`](docs/llm-providers.md).
 

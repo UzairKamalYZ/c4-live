@@ -1,5 +1,6 @@
 package io.archlens.adapter.in.web;
 
+import io.archlens.application.port.in.ExportAnalysisQuery;
 import io.archlens.application.port.in.GetAnalysisQuery;
 import io.archlens.application.port.in.StartAnalysisUseCase;
 import io.archlens.domain.DomainException;
@@ -35,6 +36,9 @@ class AnalysisControllerTest {
 
     @MockitoBean
     GetAnalysisQuery getAnalysis;
+
+    @MockitoBean
+    ExportAnalysisQuery exportAnalysis;
 
     @Test
     void startReturnsAcceptedWithId() throws Exception {
@@ -79,5 +83,34 @@ class AnalysisControllerTest {
         when(getAnalysis.find(any())).thenReturn(Optional.empty());
 
         mvc.perform(get("/api/analyses/{id}", AnalysisId.newId())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void exportReturnsContentWithFilename() throws Exception {
+        var id = AnalysisId.newId();
+        when(exportAnalysis.export(id, "md", null))
+                .thenReturn(Optional.of(new ExportAnalysisQuery.Export("# Report", "text/markdown", "shop-abc.md")));
+
+        mvc.perform(get("/api/analyses/{id}/export", id).param("format", "md"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string("# Report"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", "inline; filename=\"shop-abc.md\""))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Type", "text/markdown;charset=UTF-8"));
+    }
+
+    @Test
+    void exportOfInvalidFormatIsBadRequest() throws Exception {
+        when(exportAnalysis.export(any(), any(), any())).thenThrow(new DomainException("Unknown export format 'svg'"));
+
+        mvc.perform(get("/api/analyses/{id}/export", AnalysisId.newId()).param("format", "svg"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unknown export format 'svg'"));
+    }
+
+    @Test
+    void exportRequiresFormat() throws Exception {
+        mvc.perform(get("/api/analyses/{id}/export", AnalysisId.newId())).andExpect(status().isBadRequest());
     }
 }

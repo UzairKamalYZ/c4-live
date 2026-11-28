@@ -1,9 +1,12 @@
 package io.archlens.config;
 
+import io.archlens.adapter.out.compiler.DefaultCompilers;
 import io.archlens.adapter.out.persistence.InMemoryAnalysisRepository;
 import io.archlens.application.port.out.AnalysisRepositoryPort;
 import io.archlens.application.service.AnalysisPipeline;
 import io.archlens.application.service.AnalysisService;
+import io.archlens.application.service.ExportService;
+import io.archlens.application.service.ModelCompilationService;
 import io.archlens.application.service.FactSheetService;
 import io.archlens.application.service.ModelGenerationService;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,9 +40,19 @@ class UseCaseConfig {
     }
 
     @Bean
+    ModelCompilationService modelCompilationService() {
+        return new ModelCompilationService(DefaultCompilers.all());
+    }
+
+    @Bean
     AnalysisPipeline analysisPipeline(AnalysisRepositoryPort analyses, FactSheetService facts,
-                                      ModelGenerationService modeling, Clock clock) {
-        return new AnalysisPipeline(analyses, facts, modeling, clock);
+                                      ModelGenerationService modeling, ModelCompilationService compilation, Clock clock) {
+        return new AnalysisPipeline(analyses, facts, modeling, compilation, clock);
+    }
+
+    @Bean
+    ExportService exportService(AnalysisRepositoryPort analyses) {
+        return new ExportService(analyses);
     }
 
     @Bean

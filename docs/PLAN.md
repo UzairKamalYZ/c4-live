@@ -20,7 +20,10 @@ the web adapter fans them out as SSE.
 - Phase 1 ✅ skeleton
 - Phase 2 ✅ ingest + static analysis → FactSheet (example: `docs/examples/shop-factsheet.json`)
 - Phase 3 ✅ pluggable LLM (claude-cli default; command, ollama, openai, anthropic), excerpts + budgets,
-  schema + semantic validation, repair loop; pipeline wired into `POST /api/analyses` (async)
+  schema + semantic validation, repair loop; pipeline wired into `POST /api/analyses` (async).
+  Live check: real Claude CLI produced a valid model of the sample repo on attempt 1 (`docs/examples/shop-graph.live.json`)
+- Phase 4 ✅ deterministic compilers: Mermaid (per view, GitHub links), Structurizr DSL, C4-PlantUML, Markdown report;
+  `GET /api/analyses/{id}/export?format=mermaid|structurizr|plantuml|md[&view=]` (examples in `docs/examples/`)
 
 ## Assumptions
 

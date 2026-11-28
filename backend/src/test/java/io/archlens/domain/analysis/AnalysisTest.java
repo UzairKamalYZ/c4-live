@@ -30,8 +30,11 @@ class AnalysisTest {
             assertThat(analysis.status()).isEqualTo(AnalysisStatus.RUNNING);
         }
         assertThatThrownBy(() -> analysis.complete(T0)).hasMessageContaining("without a model");
+        assertThatThrownBy(() -> analysis.attachArtifacts(artifacts())).hasMessageContaining("before the model");
         analysis.attachModel(new io.archlens.domain.model.C4Graph("acme/shop", SHA, T0, java.util.List.of(),
                 java.util.List.of(), java.util.List.of(), java.util.List.of()), null);
+        assertThatThrownBy(() -> analysis.complete(T0)).hasMessageContaining("compiled output");
+        analysis.attachArtifacts(artifacts());
         analysis.complete(T0.plusSeconds(5));
 
         assertThat(analysis.status()).isEqualTo(AnalysisStatus.COMPLETED);
@@ -59,6 +62,10 @@ class AnalysisTest {
         assertThat(analysis.failureReason()).contains("GitHub returned 404");
         assertThatThrownBy(() -> analysis.enterStage(AnalysisStage.INGEST)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> analysis.fail("again", T0)).isInstanceOf(DomainException.class);
+    }
+
+    private static io.archlens.domain.model.ModelArtifacts artifacts() {
+        return new io.archlens.domain.model.ModelArtifacts(java.util.List.of(), java.util.Map.of(), java.util.Map.of());
     }
 
     @Test

@@ -20,7 +20,8 @@ io.archlens
 ├── domain/                 Pure Java: aggregates, value objects, domain services. No frameworks.
 │   ├── analysis/           Analysis aggregate, lifecycle QUEUED → RUNNING(stages) → COMPLETED|FAILED
 │   ├── repo/               RepoCoordinates (github.com only), AccessToken (masked)
-│   ├── model/              C4 graph (C4.Node/Edge/Violation, C4Graph, C4Draft), C4GraphValidator, GenerationStats
+│   ├── model/              C4 graph (C4.Node/Edge/Violation, C4Graph, C4Draft), C4GraphValidator, GenerationStats,
+│                           C4Views (context/containers/components with lifted edges), SourceLinks, ModelArtifacts
 │   ├── prompt/             ExcerptSelector (token-budgeted), SecretRedactor, PromptBuilder, TokenEstimator, LlmBudget
 │   ├── source/             SourceSnapshot (tree + fetched files), FileSelector (what to fetch), IngestLimits
 │   └── facts/              FactSheet model, FactCollector (evidence-checked builder), ModuleResolver,
@@ -36,6 +37,7 @@ io.archlens
 │       ├── llm/            LlmPort impls: CommandLineLlm (+ClaudeCli preset), OllamaLlm, OpenAiCompatibleLlm,
 │       │                   AnthropicApiLlm (official SDK), MeteredLlm, LlmProviderFactory (the only switch)
 │       ├── json/           JacksonC4JsonCodec: FactSheet JSON, JSON Schema validation, LLM text → C4Draft
+│       ├── compiler/       ModelCompiler impls: Mermaid C4, C4-PlantUML, Structurizr DSL, Markdown report
 │       └── analysis/       FactExtractor impls: Maven, Gradle, npm, Go, Java (JavaParser), Spring config,
 │                           Dockerfile/compose, Kubernetes/Helm, OpenAPI, Terraform/CDK
 └── config/                 Composition root: the only place that wires adapters to services
@@ -64,6 +66,15 @@ Rules (each is an ArchUnit test — the build fails if broken):
 - CLI providers must not be able to run tools (`--tools ""` for claude); they run in an empty temp dir.
 - Schemas live in `backend/src/main/resources/schema/` (`c4-draft` = LLM output, `c4-graph` = public API).
 - Tests never call a real LLM: use `FakeLlm` (scripted), `FakeHttpServer`, or a fake CLI script.
+
+## Compiler conventions
+- Compilers are pure functions of (graph, views, links); output is deterministic and covered by golden files in
+  `backend/src/test/resources/golden/` (regenerate: `./mvnw test -Dtest=CompilerGoldenTest -Darchlens.updateGolden=true`,
+  then review the diff).
+- Golden output is checked by the real parsers: Structurizr DSL + PlantUML (`CompilerSyntaxTest`), mermaid.js
+  (`frontend/src/diagram/goldens.test.ts`).
+- All LLM-authored text goes through `Labels` (no quotes/newlines/`%`/`!`/`$`, `name(` broken up for PlantUML macros).
+- Links only via `SourceLinks` (github.com permalink pinned to the commit).
 
 ## Static analysis conventions
 - A new analyzer = a `FactExtractor` in `adapter.out.analysis`, registered in `DefaultExtractors`.

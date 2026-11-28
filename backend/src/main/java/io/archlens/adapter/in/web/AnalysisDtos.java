@@ -27,6 +27,10 @@ final class AnalysisDtos {
     record StartAnalysisResponse(String analysisId) {
     }
 
+    /** A diagram the UI can render directly (Mermaid source; sanitise the SVG client-side). */
+    record ViewDto(String key, String kind, String title, String mermaid) {
+    }
+
     record AnalysisResponse(
             String id,
             String repo,
@@ -38,6 +42,7 @@ final class AnalysisDtos {
             Instant finishedAt,
             C4Graph graph,
             GenerationStats generation,
+            List<ViewDto> views,
             List<String> analysisWarnings) {
 
         static AnalysisResponse from(Analysis a) {
@@ -52,6 +57,9 @@ final class AnalysisDtos {
                     a.finishedAt().orElse(null),
                     a.graph().orElse(null),
                     a.generationStats().orElse(null),
+                    a.artifacts().map(art -> art.views().stream()
+                            .map(v -> new ViewDto(v.key(), v.kind().name(), v.title(), art.mermaidView(v.key()).orElse(null)))
+                            .toList()).orElse(List.of()),
                     a.facts().map(f -> f.warnings()).orElse(List.of()));
         }
     }

@@ -4,6 +4,7 @@ import io.archlens.domain.DomainException;
 import io.archlens.domain.facts.FactSheet;
 import io.archlens.domain.model.C4Graph;
 import io.archlens.domain.model.GenerationStats;
+import io.archlens.domain.model.ModelArtifacts;
 import io.archlens.domain.repo.RepoCoordinates;
 
 import java.time.Instant;
@@ -28,6 +29,7 @@ public final class Analysis {
     private volatile FactSheet facts;
     private volatile C4Graph graph;
     private volatile GenerationStats generationStats;
+    private volatile ModelArtifacts artifacts;
 
     private Analysis(AnalysisId id, RepoCoordinates repo, Instant createdAt) {
         this.id = Objects.requireNonNull(id);
@@ -73,13 +75,19 @@ public final class Analysis {
         this.generationStats = stats;
     }
 
+    public void attachArtifacts(ModelArtifacts artifacts) {
+        requireNotTerminal();
+        if (graph == null) throw new DomainException("Cannot attach compiled output before the model");
+        this.artifacts = artifacts;
+    }
+
     public void complete(Instant now) {
         requireNotTerminal();
         if (currentStage != AnalysisStage.COMPILE) {
             throw new DomainException("Analysis can only complete after the " + AnalysisStage.COMPILE + " stage");
         }
-        if (graph == null) {
-            throw new DomainException("Analysis cannot complete without a model");
+        if (graph == null || artifacts == null) {
+            throw new DomainException("Analysis cannot complete without a model and compiled output");
         }
         status = AnalysisStatus.COMPLETED;
         finishedAt = now;
@@ -109,4 +117,5 @@ public final class Analysis {
     public Optional<FactSheet> facts() { return Optional.ofNullable(facts); }
     public Optional<C4Graph> graph() { return Optional.ofNullable(graph); }
     public Optional<GenerationStats> generationStats() { return Optional.ofNullable(generationStats); }
+    public Optional<ModelArtifacts> artifacts() { return Optional.ofNullable(artifacts); }
 }

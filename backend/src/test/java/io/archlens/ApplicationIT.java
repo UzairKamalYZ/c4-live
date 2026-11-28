@@ -117,6 +117,18 @@ class ApplicationIT {
         var nodes = (List<Map<String, Object>>) graph.get("nodes");
         assertThat(nodes).hasSize(18).anySatisfy(n -> assertThat(n).containsEntry("type", "external-system"));
         assertThat((Map<String, Object>) analysis.get("generation")).containsEntry("attempts", 1).containsEntry("provider", "fake");
+        var views = (List<Map<String, Object>>) analysis.get("views");
+        assertThat(views).extracting(v -> v.get("key")).startsWith("context", "containers:acme-shop");
+        assertThat((String) views.getFirst().get("mermaid")).startsWith("C4Context");
+
+        var report = http.getForEntity("/api/analyses/" + id + "/export?format=md", String.class);
+        assertThat(report.getStatusCode().value()).isEqualTo(200);
+        assertThat(report.getBody()).startsWith("# Architecture of acme/shop");
+        assertThat(report.getHeaders().getFirst("Content-Disposition")).contains(".md");
+        var dsl = http.getForObject("/api/analyses/" + id + "/export?format=structurizr", String.class);
+        assertThat(dsl).startsWith("workspace");
+        var bad = http.getForEntity("/api/analyses/" + id + "/export?format=svg", String.class);
+        assertThat(bad.getStatusCode().value()).isEqualTo(400);
     }
 
     @Test
