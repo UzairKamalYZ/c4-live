@@ -1,0 +1,14 @@
+C4Context
+  title System Context: acme/shop
+  Person(customer, "Customer", "Shop user who browses and places orders via the web frontend.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/frontend/package.json")
+  System(acme_shop, "Acme Shop", "Sample microservices shop handling orders and inventory.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/README.md")
+  System_Ext(shipping_api, "Shipping API", "External shipping provider at api.shipping.example.com/v2 used to create shipments.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java")
+  System_Ext(payments_api, "Payments API", "External payments provider configured via payments.base-url, no calling code found.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/resources/application.yml")
+  Rel(customer, acme_shop, "Uses the shop web UI", "rest")
+  Rel(acme_shop, shipping_api, "Creates shipment (POST /shipments/{id})", "rest")
+  Rel(acme_shop, payments_api, "Configured payments base URL", "rest")
+  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+  UpdateElementStyle(shipping_api, $bgColor="#16a34a", $borderColor="#16a34a")
+  UpdateElementStyle(payments_api, $bgColor="#dc2626", $borderColor="#dc2626")
+  UpdateRelStyle(acme_shop, shipping_api, $textColor="#16a34a", $lineColor="#16a34a")
+  UpdateRelStyle(acme_shop, payments_api, $textColor="#dc2626", $lineColor="#dc2626")

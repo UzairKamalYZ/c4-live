@@ -40,6 +40,14 @@ class AnalysisControllerTest {
     @MockitoBean
     ExportAnalysisQuery exportAnalysis;
 
+    @MockitoBean
+    io.archlens.application.port.in.RateLimitUseCase rateLimits;
+
+    @org.junit.jupiter.api.BeforeEach
+    void allowByDefault() {
+        when(rateLimits.tryStartAnalysis(any())).thenReturn(new io.archlens.application.port.in.RateLimitUseCase.Decision(true, 10, 0));
+    }
+
     @Test
     void startReturnsAcceptedWithId() throws Exception {
         var id = AnalysisId.newId();
@@ -112,5 +120,25 @@ class AnalysisControllerTest {
     @Test
     void exportRequiresFormat() throws Exception {
         mvc.perform(get("/api/analyses/{id}/export", AnalysisId.newId())).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rateLimitedStartIs429WithRetryAfter() throws Exception {
+        when(rateLimits.tryStartAnalysis("127.0.0.1"))
+                .thenReturn(new io.archlens.application.port.in.RateLimitUseCase.Decision(false, 10, 42));
+
+        mvc.perform(post("/api/analyses").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"repoUrl\":\"https://github.com/acme/shop\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Retry-After", "42"))
+                .andExpect(jsonPath("$.detail").value("At most 10 analyses per minute; retry in 42s"));
+        org.mockito.Mockito.verifyNoInteractions(startAnalysis);
+    }
+
+    @Test
+    void readsAreNotRateLimited() throws Exception {
+        when(getAnalysis.find(any())).thenReturn(Optional.empty());
+        mvc.perform(get("/api/analyses/{id}", AnalysisId.newId())).andExpect(status().isNotFound());
+        org.mockito.Mockito.verify(rateLimits, org.mockito.Mockito.never()).tryStartAnalysis(any());
     }
 }

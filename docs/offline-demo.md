@@ -16,5 +16,6 @@ java -jar target/archlens.jar &
 cd ../frontend && npm run dev      # http://localhost:5173 → analyse https://github.com/acme/shop
 ```
 
-The fake GitHub serves only `acme/shop`. Swap `ARCHLENS_LLM_PROVIDER` back to `claude-cli` to use a real model
+The fake GitHub serves only `acme/shop`; an optional third argument sets the commit SHA, so restarting it on a
+modified copy of the repo with a new SHA simulates a new commit (that is how the history/diff screenshots were made). Swap `ARCHLENS_LLM_PROVIDER` back to `claude-cli` to use a real model
 against the same fake repository.

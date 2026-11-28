@@ -5,6 +5,7 @@ import io.archlens.domain.repo.AccessToken;
 import io.archlens.domain.repo.RepoCoordinates;
 import io.archlens.domain.source.IngestLimits;
 import io.archlens.domain.source.SourceSnapshot;
+import io.archlens.testsupport.FixtureSource;
 import io.archlens.testsupport.SampleRepos;
 import org.junit.jupiter.api.Test;
 
@@ -20,28 +21,23 @@ class FactSheetServiceTest {
 
     @Test
     void passesTokenAndLimitsToIngestThenAnalyzes() {
-        var seen = new AtomicReference<IngestLimits>();
-        var seenToken = new AtomicReference<AccessToken>();
-        SourceRepositoryPort source = (repo, token, l) -> {
-            seen.set(l);
-            seenToken.set(token);
-            return SampleRepos.snapshot("shop");
-        };
+        var source = FixtureSource.shop();
         var service = new FactSheetService(source, new StaticAnalysisService(List.of()), limits);
 
         var sheet = service.extract(new RepoCoordinates("acme", "shop"), AccessToken.of("t"));
 
-        assertThat(seen.get()).isSameAs(limits);
-        assertThat(seenToken.get().isPresent()).isTrue();
+        assertThat(source.lastLimits.get()).isSameAs(limits);
+        assertThat(source.lastToken.get().isPresent()).isTrue();
+        assertThat(source.heads.get()).isEqualTo(1);
         assertThat(sheet.repo()).isEqualTo("acme/shop");
         assertThat(sheet.commitSha()).isEqualTo(SampleRepos.SHA);
     }
 
     @Test
     void propagatesSourceAccessFailures() {
-        SourceRepositoryPort source = (repo, token, l) -> {
+        var source = new FixtureSource(() -> {
             throw new SourceRepositoryPort.SourceAccessException(SourceRepositoryPort.Failure.NOT_FOUND, "nope");
-        };
+        });
         var service = new FactSheetService(source, new StaticAnalysisService(List.of()), limits);
 
         assertThatThrownBy(() -> service.extract(new RepoCoordinates("acme", "x"), AccessToken.none()))
@@ -52,7 +48,7 @@ class FactSheetServiceTest {
     @Test
     void ingestAloneReturnsSnapshot() {
         SourceSnapshot expected = SampleRepos.snapshot("shop");
-        var service = new FactSheetService((r, t, l) -> expected, new StaticAnalysisService(List.of()), limits);
+        var service = new FactSheetService(new FixtureSource(() -> expected), new StaticAnalysisService(List.of()), limits);
 
         assertThat(service.ingest(new RepoCoordinates("acme", "shop"), AccessToken.none())).isSameAs(expected);
     }

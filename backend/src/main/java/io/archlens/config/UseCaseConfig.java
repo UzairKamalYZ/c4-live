@@ -2,8 +2,8 @@ package io.archlens.config;
 
 import io.archlens.adapter.out.compiler.DefaultCompilers;
 import io.archlens.adapter.out.metrics.MeteredEventPublisher;
-import io.archlens.adapter.out.persistence.InMemoryAnalysisRepository;
 import io.archlens.application.port.out.AnalysisRepositoryPort;
+import io.archlens.application.port.out.SnapshotRepositoryPort;
 import io.archlens.application.service.AnalysisEventBus;
 import io.archlens.application.service.AnalysisPipeline;
 import io.archlens.application.service.AnalysisService;
@@ -31,10 +31,6 @@ class UseCaseConfig {
         return Clock.systemUTC();
     }
 
-    @Bean
-    AnalysisRepositoryPort analysisRepository() {
-        return new InMemoryAnalysisRepository();
-    }
 
     /** Bounded: each analysis may run a local LLM CLI, which is CPU/memory heavy. */
     @Bean(destroyMethod = "shutdownNow")
@@ -55,8 +51,10 @@ class UseCaseConfig {
     @Bean
     AnalysisPipeline analysisPipeline(AnalysisRepositoryPort analyses, FactSheetService facts,
                                       ModelGenerationService modeling, ModelCompilationService compilation,
-                                      AnalysisEventBus bus, MeterRegistry registry, Clock clock) {
-        return new AnalysisPipeline(analyses, facts, modeling, compilation, new MeteredEventPublisher(bus, registry), clock);
+                                      AnalysisEventBus bus, MeterRegistry registry, SnapshotRepositoryPort snapshots,
+                                      Clock clock) {
+        return new AnalysisPipeline(analyses, facts, modeling, compilation, new MeteredEventPublisher(bus, registry),
+                snapshots, clock);
     }
 
     @Bean

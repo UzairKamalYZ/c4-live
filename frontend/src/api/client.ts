@@ -71,6 +71,7 @@ export interface AnalysisSummary {
   failureReason: string | null
   createdAt: string
   finishedAt: string | null
+  fromCache: boolean
   graph: C4Graph | null
   generation: GenerationStats | null
   views: ViewInfo[]
@@ -83,6 +84,65 @@ export interface AnalysisEvent {
   message: string
   at: string
   durationMs: number | null
+}
+
+export interface SnapshotSummary {
+  repo: string
+  commitSha: string
+  branch: string | null
+  createdAt: string
+  analysisId: string | null
+  elements: number
+  relationships: number
+  violations: number
+  provider: string | null
+  model: string | null
+}
+
+export type ChangeType = 'ADDED' | 'REMOVED' | 'CHANGED'
+
+export interface NodeChange {
+  type: ChangeType
+  id: string
+  previousId: string | null
+  name: string
+  nodeType: NodeType
+  level: 'L1' | 'L2' | 'L3'
+  changedFields: string[]
+  before: C4Node | null
+  after: C4Node | null
+}
+
+export interface EdgeChange {
+  type: ChangeType
+  from: string
+  to: string
+  kind: C4Edge['kind']
+  label: string
+  evidence: string[]
+}
+
+export interface GraphDiff {
+  repo: string
+  fromSha: string
+  toSha: string
+  nodes: NodeChange[]
+  edges: EdgeChange[]
+  violations: { type: ChangeType; violation: Violation }[]
+  summary: {
+    addedNodes: number
+    removedNodes: number
+    changedNodes: number
+    addedEdges: number
+    removedEdges: number
+    newViolations: number
+    resolvedViolations: number
+  }
+}
+
+export interface DiffResult {
+  diff: GraphDiff
+  views: ViewInfo[]
 }
 
 export type ExportFormat = 'md' | 'mermaid' | 'structurizr' | 'plantuml'
@@ -124,6 +184,9 @@ export const api = {
     }),
   getAnalysis: (id: string) => request<AnalysisSummary>(`/api/analyses/${enc(id)}`),
   eventsUrl: (id: string) => `/api/analyses/${enc(id)}/events`,
+  history: (owner: string, repo: string) => request<SnapshotSummary[]>(`/api/repos/${enc(owner)}/${enc(repo)}/history`),
+  diff: (owner: string, repo: string, from: string, to: string) =>
+    request<DiffResult>(`/api/repos/${enc(owner)}/${enc(repo)}/diff?from=${enc(from)}&to=${enc(to)}`),
   exportUrl: (id: string, format: ExportFormat, view?: string) =>
     `/api/analyses/${enc(id)}/export?format=${enc(format)}${view ? `&view=${enc(view)}` : ''}`,
 }

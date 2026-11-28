@@ -6,18 +6,24 @@ import { join } from 'node:path'
 import mermaid from 'mermaid'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-const dir = join(__dirname, '../../../backend/src/test/resources/golden/shop/mermaid')
-const files = readdirSync(dir).filter((f) => f.endsWith('.mmd')).sort()
+const root = join(__dirname, '../../../backend/src/test/resources/golden/shop')
+// diagrams per view, and the colour-coded history diff diagrams
+const files = ['mermaid', 'diff'].flatMap((sub) =>
+  readdirSync(join(root, sub))
+    .filter((f) => f.endsWith('.mmd'))
+    .sort()
+    .map((f) => `${sub}/${f}`),
+)
 
 describe('backend Mermaid goldens', () => {
   beforeAll(() => mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' }))
 
   it('exist', () => {
-    expect(files.length).toBeGreaterThanOrEqual(4)
+    expect(files.length).toBeGreaterThanOrEqual(8)
   })
 
   it.each(files)('%s parses', async (file) => {
-    const text = readFileSync(join(dir, file), 'utf8')
+    const text = readFileSync(join(root, file), 'utf8')
     await expect(mermaid.parse(text)).resolves.toBeTruthy()
   })
 })

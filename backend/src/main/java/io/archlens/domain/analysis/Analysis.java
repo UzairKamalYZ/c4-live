@@ -30,6 +30,7 @@ public final class Analysis {
     private volatile C4Graph graph;
     private volatile GenerationStats generationStats;
     private volatile ModelArtifacts artifacts;
+    private volatile boolean fromCache;
 
     private Analysis(AnalysisId id, RepoCoordinates repo, Instant createdAt) {
         this.id = Objects.requireNonNull(id);
@@ -40,6 +41,31 @@ public final class Analysis {
 
     public static Analysis queue(RepoCoordinates repo, Instant now) {
         return new Analysis(AnalysisId.newId(), repo, now);
+    }
+
+    /** Rehydrates a stored analysis (persistence adapters only); no lifecycle checks are re-run. */
+    public static Analysis restore(AnalysisId id, RepoCoordinates repo, Instant createdAt, AnalysisStatus status,
+                                   AnalysisStage stage, String commitSha, String failureReason, Instant finishedAt,
+                                   boolean fromCache, FactSheet facts, C4Graph graph, GenerationStats stats,
+                                   ModelArtifacts artifacts) {
+        var a = new Analysis(id, repo, createdAt);
+        a.status = Objects.requireNonNull(status);
+        a.currentStage = stage;
+        a.commitSha = commitSha;
+        a.failureReason = failureReason;
+        a.finishedAt = finishedAt;
+        a.fromCache = fromCache;
+        a.facts = facts;
+        a.graph = graph;
+        a.generationStats = stats;
+        a.artifacts = artifacts;
+        return a;
+    }
+
+    /** The model was reused from an earlier analysis of the same commit (no LLM call). */
+    public void markFromCache() {
+        requireNotTerminal();
+        this.fromCache = true;
     }
 
     public void enterStage(AnalysisStage stage) {
@@ -118,4 +144,5 @@ public final class Analysis {
     public Optional<C4Graph> graph() { return Optional.ofNullable(graph); }
     public Optional<GenerationStats> generationStats() { return Optional.ofNullable(generationStats); }
     public Optional<ModelArtifacts> artifacts() { return Optional.ofNullable(artifacts); }
+    public boolean fromCache() { return fromCache; }
 }

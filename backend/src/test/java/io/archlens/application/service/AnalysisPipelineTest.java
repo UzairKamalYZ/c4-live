@@ -33,21 +33,22 @@ class AnalysisPipelineTest {
     private final InMemoryAnalysisRepository repository = new InMemoryAnalysisRepository();
     private final AtomicReference<AccessToken> tokenSeen = new AtomicReference<>();
     private final java.util.List<io.archlens.domain.analysis.AnalysisEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final io.archlens.adapter.out.persistence.InMemorySnapshotRepository snapshots =
+            new io.archlens.adapter.out.persistence.InMemorySnapshotRepository();
 
     private AnalysisService service(SourceRepositoryPort source, FakeLlm llm) {
         var facts = new FactSheetService(source, new StaticAnalysisService(DefaultExtractors.all(new ObjectMapper())),
                 IngestLimits.defaults());
         var modeling = new ModelGenerationService(llm, new JacksonC4JsonCodec(new ObjectMapper()), LlmBudget.defaults(), CLOCK);
         var compilation = new ModelCompilationService(io.archlens.adapter.out.compiler.DefaultCompilers.all());
-        var pipeline = new AnalysisPipeline(repository, facts, modeling, compilation, events::add, CLOCK);
+        var pipeline = new AnalysisPipeline(repository, facts, modeling, compilation, events::add, snapshots, CLOCK);
         return new AnalysisService(repository, CLOCK, Runnable::run, pipeline); // synchronous executor
     }
 
+    private io.archlens.testsupport.FixtureSource source = io.archlens.testsupport.FixtureSource.shop();
+
     private SourceRepositoryPort fixtureSource() {
-        return (repo, token, limits) -> {
-            tokenSeen.set(token);
-            return SampleRepos.snapshot("shop");
-        };
+        return source;
     }
 
     @Test
@@ -68,7 +69,7 @@ class AnalysisPipelineTest {
         assertThat(artifacts.views()).extracting(v -> v.key()).startsWith("context", "containers:acme-shop");
         assertThat(artifacts.documents()).containsOnlyKeys(io.archlens.domain.model.ExportFormat.values());
         assertThat(artifacts.mermaidView("context")).hasValueSatisfying(m -> assertThat(m).startsWith("C4Context"));
-        assertThat(tokenSeen.get().reveal()).contains("ghp_user");
+        assertThat(source.lastToken.get().reveal()).contains("ghp_user");
 
         assertThat(events).extracting(e -> e.type().wire() + ":" + (e.stage() == null ? "" : e.stage().name()))
                 .filteredOn(s -> !s.startsWith("progress"))
@@ -85,10 +86,10 @@ class AnalysisPipelineTest {
 
     @Test
     void ingestFailureFailsAnalysisWithUserFacingReason() {
-        SourceRepositoryPort source = (r, t, l) -> {
+        var failing = new io.archlens.testsupport.FixtureSource(() -> {
             throw new SourceAccessException(Failure.NOT_FOUND, "Repository not found");
-        };
-        var service = service(source, new FakeLlm().thenAnswer(FakeLlm.shopDraft()));
+        });
+        var service = service(failing, new FakeLlm().thenAnswer(FakeLlm.shopDraft()));
 
         var analysis = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/nope", null))).orElseThrow();
 
@@ -119,5 +120,55 @@ class AnalysisPipelineTest {
         var analysis = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/shop", null))).orElseThrow();
 
         assertThat(analysis.failureReason()).contains("LLM provider error: claude-cli exited with code 1: not logged in");
+    }
+
+    @Test
+    void secondAnalysisOfSameCommitReusesStoredModelWithoutLlmOrDownload() {
+        var llm = new FakeLlm().thenAnswer(FakeLlm.shopDraft());
+        var service = service(fixtureSource(), llm);
+        service.start(new StartAnalysisCommand("https://github.com/acme/shop", null));
+        assertThat(snapshots.history(new io.archlens.domain.repo.RepoCoordinates("acme", "shop"))).hasSize(1);
+        events.clear();
+
+        var second = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/shop", null))).orElseThrow();
+
+        assertThat(second.status()).isEqualTo(AnalysisStatus.COMPLETED);
+        assertThat(second.fromCache()).isTrue();
+        assertThat(second.graph().orElseThrow().nodes()).hasSize(18);
+        assertThat(second.artifacts()).isPresent();
+        assertThat(llm.requests()).hasSize(1);                 // no second LLM call
+        assertThat(source.fetches.get()).isEqualTo(1);           // no second download
+        assertThat(source.heads.get()).isEqualTo(2);             // only the cheap head lookup
+        assertThat(events).extracting(io.archlens.domain.analysis.AnalysisEvent::message)
+                .anyMatch(m -> m.contains("already modelled"))
+                .anyMatch(m -> m.startsWith("Skipped: cached model"))
+                .contains("Analysis completed (cached model)");
+        assertThat(snapshots.history(new io.archlens.domain.repo.RepoCoordinates("acme", "shop"))).hasSize(1);
+    }
+
+    @Test
+    void newCommitIsModelledWithPreviousModelAsBaseline() {
+        var llm = new FakeLlm().thenAnswer(FakeLlm.shopDraft());
+        var service = service(fixtureSource(), llm);
+        service.start(new StartAnalysisCommand("https://github.com/acme/shop", null));
+
+        // same files, different commit
+        String nextSha = "1111111111111111111111111111111111111111";
+        source = new io.archlens.testsupport.FixtureSource(() -> {
+            var s = SampleRepos.snapshot("shop");
+            return new io.archlens.domain.source.SourceSnapshot(s.repo(), s.defaultBranch(), nextSha, s.tree(),
+                    s.treeTruncated(), s.files(), s.skippedFiles());
+        });
+        var service2 = service(source, llm);
+        var second = service2.find(service2.start(new StartAnalysisCommand("https://github.com/acme/shop", null))).orElseThrow();
+
+        assertThat(second.status()).isEqualTo(AnalysisStatus.COMPLETED);
+        assertThat(second.fromCache()).isFalse();
+        assertThat(llm.requests()).hasSize(2);
+        assertThat(llm.requests().get(1).prompt()).contains("<previous-model commit=\"" + SampleRepos.SHA + "\">")
+                .contains("order-service | container | acme-shop | Order service");
+        assertThat(llm.requests().get(0).prompt()).doesNotContain("<previous-model");
+        assertThat(snapshots.history(new io.archlens.domain.repo.RepoCoordinates("acme", "shop")))
+                .extracting(io.archlens.domain.history.SnapshotSummary::commitSha).contains(nextSha, SampleRepos.SHA);
     }
 }

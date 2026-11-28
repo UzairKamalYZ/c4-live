@@ -1,6 +1,7 @@
 import { Link, Route, Routes } from 'react-router-dom'
 import HomePage from './pages/HomePage'
 import AnalysisPage from './pages/AnalysisPage'
+import HistoryPage from './pages/HistoryPage'
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/analyses/:id" element={<AnalysisPage />} />
+          <Route path="/repos/:owner/:repo/history" element={<HistoryPage />} />
         </Routes>
       </main>
     </div>

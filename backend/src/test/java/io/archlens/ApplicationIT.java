@@ -37,7 +37,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Testcontainers(disabledWithoutDocker = true)
 @AutoConfigureObservability(tracing = false)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.junit.jupiter.api.TestMethodOrder(org.junit.jupiter.api.MethodOrderer.OrderAnnotation.class)
 class ApplicationIT {
+
+    static final int RATE_LIMIT = 4;
 
     @Container
     @ServiceConnection
@@ -60,6 +63,7 @@ class ApplicationIT {
     @DynamicPropertySource
     static void github(DynamicPropertyRegistry registry) {
         registry.add("archlens.github.api-url", () -> GITHUB.baseUri().toString());
+        registry.add("archlens.security.rate-limit-per-minute", () -> String.valueOf(RATE_LIMIT));
     }
 
     @AfterAll
@@ -82,6 +86,23 @@ class ApplicationIT {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    LlmPort llm;
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> runAnalysis() throws InterruptedException {
+        var created = http.postForObject("/api/analyses", Map.of("repoUrl", "https://github.com/acme/shop"), Map.class);
+        var id = (String) created.get("analysisId");
+        Map<String, Object> analysis = Map.of();
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
+        while (Instant.now().isBefore(deadline)) {
+            analysis = http.getForObject("/api/analyses/" + id, Map.class);
+            if ("COMPLETED".equals(analysis.get("status")) || "FAILED".equals(analysis.get("status"))) break;
+            Thread.sleep(100);
+        }
+        return analysis;
+    }
+
     @Test
     void flywayMigratesSchema() {
         var tables = jdbc.queryForList(
@@ -98,6 +119,7 @@ class ApplicationIT {
     }
 
     @Test
+    @org.junit.jupiter.api.Order(1)
     @SuppressWarnings("unchecked")
     void analysisRunsEndToEnd() throws InterruptedException {
         var created = http.postForObject("/api/analyses", Map.of("repoUrl", "https://github.com/acme/shop"), Map.class);
@@ -145,5 +167,59 @@ class ApplicationIT {
     @Test
     void prometheusEndpointIsExposed() {
         assertThat(http.getForObject("/actuator/prometheus", String.class)).contains("application=\"archlens\"");
+    }
+
+    @Test
+    @org.junit.jupiter.api.Order(2)
+    @SuppressWarnings("unchecked")
+    void sameCommitIsServedFromCacheAndHistoryAndDiffWork() throws InterruptedException {
+        int llmCallsBefore = ((FakeLlm) llm).requests().size();
+
+        var second = runAnalysis();
+
+        assertThat(second).containsEntry("status", "COMPLETED").containsEntry("fromCache", true);
+        assertThat(((FakeLlm) llm).requests()).hasSize(llmCallsBefore); // no new LLM call
+        assertThat((List<?>) ((Map<String, Object>) second.get("graph")).get("nodes")).hasSize(18);
+        assertThat(http.getForObject("/api/analyses/" + second.get("id") + "/export?format=md", String.class))
+                .startsWith("# Architecture of acme/shop");
+
+        // durable: the row in Postgres says the same (survives a restart; nothing is kept only in memory)
+        assertThat(jdbc.queryForObject("select from_cache from analysis where id = ?::uuid", Boolean.class, second.get("id"))).isTrue();
+
+        var history = http.getForObject("/api/repos/acme/shop/history", List.class);
+        assertThat(history).hasSize(1);
+        var entry = (Map<String, Object>) history.getFirst();
+        assertThat(entry).containsEntry("commitSha", "0123456789abcdef0123456789abcdef01234567")
+                .containsEntry("elements", 18).containsEntry("provider", "fake");
+
+        var diff = http.getForObject("/api/repos/acme/shop/diff?from=0123456&to=0123456789abcdef", Map.class);
+        assertThat((Map<String, Object>) ((Map<String, Object>) diff.get("diff")).get("summary")).containsEntry("addedNodes", 0);
+        assertThat((List<?>) diff.get("views")).isNotEmpty();
+        assertThat(http.getForEntity("/api/repos/acme/shop/diff?from=0123456&to=fffffff", String.class)
+                .getStatusCode().value()).isEqualTo(404);
+        assertThat(http.getForEntity("/api/repos/acme/shop/diff?from=main&to=0123456", String.class)
+                .getStatusCode().value()).isEqualTo(400);
+        assertThat(http.getForObject("/api/repos/acme/never-analysed/history", List.class)).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Order(3)
+    void startingTooManyAnalysesIsRateLimited() throws Exception {
+        // JDK client on purpose: TestRestTemplate's Apache client silently retries 429s after Retry-After
+        var client = java.net.http.HttpClient.newHttpClient();
+        var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(http.getRootUri() + "/api/analyses"))
+                .header("Content-Type", "application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"repoUrl\":\"https://github.com/acme/shop\"}"))
+                .build();
+        java.net.http.HttpResponse<String> last = null;
+        for (int i = 0; i <= RATE_LIMIT; i++) {
+            last = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            if (last.statusCode() == 429) break;
+        }
+        assertThat(last.statusCode()).isEqualTo(429);
+        assertThat(last.headers().firstValue("Retry-After")).hasValueSatisfying(v -> assertThat(Integer.parseInt(v)).isBetween(1, 60));
+        assertThat(last.body()).contains("At most " + RATE_LIMIT + " analyses per minute");
+        // reads are not limited
+        assertThat(http.getForEntity("/api/repos/acme/shop/history", String.class).getStatusCode().value()).isEqualTo(200);
     }
 }

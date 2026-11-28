@@ -40,6 +40,7 @@ final class AnalysisDtos {
             String failureReason,
             Instant createdAt,
             Instant finishedAt,
+            boolean fromCache,
             C4Graph graph,
             GenerationStats generation,
             List<ViewDto> views,
@@ -55,6 +56,7 @@ final class AnalysisDtos {
                     a.failureReason().orElse(null),
                     a.createdAt(),
                     a.finishedAt().orElse(null),
+                    a.fromCache(),
                     a.graph().orElse(null),
                     a.generationStats().orElse(null),
                     a.artifacts().map(art -> art.views().stream()

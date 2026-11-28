@@ -6,6 +6,7 @@ import io.archlens.application.port.out.SourceRepositoryPort;
 import io.archlens.domain.repo.AccessToken;
 import io.archlens.domain.repo.RepoCoordinates;
 import io.archlens.domain.source.FileSelector;
+import io.archlens.domain.source.HeadCommit;
 import io.archlens.domain.source.IngestLimits;
 import io.archlens.domain.source.SourceSnapshot;
 import io.archlens.domain.source.TreeEntry;
@@ -60,12 +61,24 @@ public class GitHubSourceRepository implements SourceRepositoryPort {
     }
 
     @Override
-    public SourceSnapshot fetch(RepoCoordinates repo, AccessToken userToken, IngestLimits limits) {
-        var token = userToken != null && userToken.isPresent() ? userToken : fallbackToken;
-        String base = "/repos/" + enc(repo.owner()) + "/" + enc(repo.name());
-
+    public HeadCommit resolveHead(RepoCoordinates repo, AccessToken userToken) {
+        var token = effective(userToken);
+        String base = base(repo);
         String branch = text(getJson(base, token), "default_branch");
         String sha = text(getJson(base + "/commits/" + enc(branch), token), "sha");
+        try {
+            return new HeadCommit(branch, sha);
+        } catch (IllegalArgumentException e) {
+            throw new SourceAccessException(Failure.UNAVAILABLE, "GitHub returned an invalid commit SHA");
+        }
+    }
+
+    @Override
+    public SourceSnapshot fetch(RepoCoordinates repo, AccessToken userToken, IngestLimits limits, HeadCommit head) {
+        var token = effective(userToken);
+        String base = base(repo);
+        String branch = head.defaultBranch();
+        String sha = head.commitSha();
         var tree = loadTree(base, sha, token, limits);
 
         var selection = FileSelector.select(tree.entries(), limits);
@@ -75,6 +88,14 @@ public class GitHubSourceRepository implements SourceRepositoryPort {
         log.info("Ingested {} at {}: {} tree entries, {} files fetched, {} skipped, truncated={}",
                 repo, sha, tree.entries().size(), files.size(), skipped.size(), tree.truncated());
         return new SourceSnapshot(repo, branch, sha, tree.entries(), tree.truncated(), files, skipped);
+    }
+
+    private AccessToken effective(AccessToken userToken) {
+        return userToken != null && userToken.isPresent() ? userToken : fallbackToken;
+    }
+
+    private static String base(RepoCoordinates repo) {
+        return "/repos/" + enc(repo.owner()) + "/" + enc(repo.name());
     }
 
     private record Tree(List<TreeEntry> entries, boolean truncated) {

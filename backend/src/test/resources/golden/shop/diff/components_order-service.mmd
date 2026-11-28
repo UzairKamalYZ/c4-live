@@ -1,0 +1,27 @@
+C4Component
+  title Components: Order Service
+  System_Ext(shipping_api, "Shipping API", "External shipping provider at api.shipping.example.com/v2 used to create shipments.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java")
+  Container(inventory_service, "Inventory Service", "Spring Boot 3.3.4, Spring MVC, JDBC, Kafka, Redis", "Manages stock reservations (/api/stock/reserve) and consumes order events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/inventory-service/pom.xml")
+  ContainerDb(orders_db, "Orders Database", "PostgreSQL 16", "Database 'orders', shared by order-service and inventory-service.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+  ContainerQueue(kafka, "Kafka Broker", "Apache Kafka 3.7", "Message broker carrying topics order-events and order-cancellations.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/docker-compose.yml")
+  Container_Boundary(order_service, "Order Service") {
+    Component(order_controller, "OrderController", "Spring MVC", "REST endpoints to list, get, place and cancel orders.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/api/OrderController.java")
+    Component(order_service_domain, "OrderService", "Spring", "Order business logic: reserves stock, persists orders, publishes events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/domain/OrderService.java")
+    Component(order_jpa_repository, "OrderJpaRepository", "Spring Data JPA", "JPA repository for Order entities.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/OrderJpaRepository.java")
+    Component(inventory_client, "InventoryClient", "Spring Cloud OpenFeign", "Feign client calling inventory-service stock reservation.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java")
+    Component(order_events_publisher, "OrderEventsPublisher", "Spring Kafka", "Publishes placed orders to Kafka topic order-events.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java")
+    Component(shipping_gateway, "ShippingGateway", "Spring RestClient", "Creates shipments via external shipping API.", $link="https://github.com/acme/shop/blob/0123456789abcdef0123456789abcdef01234567/order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java")
+  }
+  Rel(order_controller, order_service_domain, "Delegates order operations", "depends-on")
+  Rel(order_service_domain, order_jpa_repository, "Persists and loads orders", "depends-on")
+  Rel(order_service_domain, inventory_client, "Reserves stock before saving order", "depends-on")
+  Rel(order_service_domain, order_events_publisher, "Publishes order placed event", "depends-on")
+  Rel(order_jpa_repository, orders_db, "Order CRUD (JPA)", "db")
+  Rel(inventory_client, inventory_service, "Reserves stock (POST /api/stock/reserve)", "rest")
+  Rel(order_events_publisher, kafka, "Order placed (topic order-events)", "event")
+  Rel(shipping_gateway, shipping_api, "Creates shipment (POST /shipments/{id})", "rest")
+  UpdateLayoutConfig($c4ShapeInRow="4", $c4BoundaryInRow="1")
+  UpdateElementStyle(shipping_gateway, $bgColor="#16a34a", $borderColor="#16a34a")
+  UpdateElementStyle(shipping_api, $bgColor="#16a34a", $borderColor="#16a34a")
+  UpdateElementStyle(orders_db, $bgColor="#d97706", $borderColor="#d97706")
+  UpdateRelStyle(shipping_gateway, shipping_api, $textColor="#16a34a", $lineColor="#16a34a")

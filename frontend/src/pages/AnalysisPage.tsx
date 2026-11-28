@@ -62,9 +62,14 @@ export default function AnalysisPage() {
             </p>
           )}
         </div>
-        <Link to="/" className="text-sm text-indigo-600 hover:underline">
-          ← Analyze another repo
-        </Link>
+        <nav className="flex gap-4 text-sm">
+          <Link to={`/repos/${analysis.repo}/history`} className="text-indigo-600 hover:underline">
+            History &amp; diff
+          </Link>
+          <Link to="/" className="text-indigo-600 hover:underline">
+            ← Analyze another repo
+          </Link>
+        </nav>
       </header>
 
       <ProgressSteps progress={progress} />
@@ -77,6 +82,11 @@ export default function AnalysisPage() {
               {analysis.generation.attempts} attempt{analysis.generation.attempts > 1 ? 's' : ''} · ~
               {analysis.generation.inputTokens.toLocaleString()} input / {analysis.generation.outputTokens.toLocaleString()}{' '}
               output tokens · {analysis.graph!.nodes.length} elements, {analysis.graph!.edges.length} relationships
+              {analysis.fromCache && (
+                <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800" title="This commit was modelled before; no new LLM call was made">
+                  cached · no LLM call
+                </span>
+              )}
             </p>
           )}
           <ArchitectureView analysis={analysis} />

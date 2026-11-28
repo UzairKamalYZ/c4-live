@@ -4,7 +4,8 @@ import json, os, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.abspath(sys.argv[1]); PORT = int(sys.argv[2])
-OWNER, REPO, SHA = "acme", "shop", "0123456789abcdef0123456789abcdef01234567"
+OWNER, REPO = "acme", "shop"
+SHA = sys.argv[3] if len(sys.argv) > 3 else "0123456789abcdef0123456789abcdef01234567"
 FILES = sorted(os.path.relpath(os.path.join(d, f), ROOT).replace(os.sep, "/")
                for d, _, fs in os.walk(ROOT) for f in fs)
 

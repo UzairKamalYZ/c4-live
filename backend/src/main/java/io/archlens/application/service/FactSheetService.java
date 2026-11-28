@@ -4,6 +4,7 @@ import io.archlens.application.port.out.SourceRepositoryPort;
 import io.archlens.domain.facts.FactSheet;
 import io.archlens.domain.repo.AccessToken;
 import io.archlens.domain.repo.RepoCoordinates;
+import io.archlens.domain.source.HeadCommit;
 import io.archlens.domain.source.IngestLimits;
 import io.archlens.domain.source.SourceSnapshot;
 
@@ -24,6 +25,14 @@ public class FactSheetService {
 
     public SourceSnapshot ingest(RepoCoordinates repo, AccessToken token) {
         return source.fetch(repo, token, limits);
+    }
+
+    public HeadCommit resolveHead(RepoCoordinates repo, AccessToken token) {
+        return source.resolveHead(repo, token);
+    }
+
+    public SourceSnapshot ingest(RepoCoordinates repo, AccessToken token, HeadCommit head) {
+        return source.fetch(repo, token, limits, head);
     }
 
     public FactSheet analyze(SourceSnapshot snapshot) {

@@ -26,6 +26,8 @@ the web adapter fans them out as SSE.
   `GET /api/analyses/{id}/export?format=mermaid|structurizr|plantuml|md[&view=]` (examples in `docs/examples/`)
 - Phase 5 ✅ SSE progress (`GET /api/analyses/{id}/events`, replay + heartbeats, per-stage metrics); UI with live
   steps, L1/L2/L3 tabs, container zoom, GitHub-linked elements, exports + copy Mermaid (screenshots in `docs/examples/`)
+- Phase 6 ✅ Postgres persistence (analyses + per-commit snapshots), SHA cache (head lookup first, no download/LLM on
+  hit), previous model as LLM baseline for stable ids, history + diff API, visual diff UI, Redis per-IP rate limit
 
 ## Assumptions
 

@@ -49,15 +49,22 @@ public class ModelGenerationService {
     }
 
     public Result generate(FactSheet facts, SourceSnapshot snapshot) {
-        return generate(facts, snapshot, message -> { });
+        return generate(facts, snapshot, message -> { }, null);
     }
 
-    /** @param progress receives short human-readable updates (shown live in the UI) */
-    public Result generate(FactSheet facts, SourceSnapshot snapshot, java.util.function.Consumer<String> progress) {
+    /**
+     * @param progress receives short human-readable updates (shown live in the UI)
+     * @param baseline model of an earlier commit (nullable); asked to keep ids/names stable
+     */
+    public Result generate(FactSheet facts, SourceSnapshot snapshot, java.util.function.Consumer<String> progress,
+                           C4Graph baseline) {
         String factsJson = codec.toJson(facts);
         String schema = codec.draftSchema();
         var excerpts = ExcerptSelector.select(snapshot, facts, budget.excerptTokenBudget());
-        Prompt prompt = fitToBudget(facts, factsJson, excerpts, schema);
+        Prompt prompt = fitToBudget(facts, factsJson, excerpts, schema, baseline);
+        if (baseline != null) {
+            progress.accept("Using the model of commit " + baseline.commitSha().substring(0, 12) + " as baseline for stable ids");
+        }
         var validator = new C4GraphValidator(snapshot.paths());
         progress.accept("Prompt ready: ~" + prompt.estimatedTokens() + " tokens, " + excerpts.size()
                 + " source excerpts, provider " + llm.provider());
@@ -125,12 +132,12 @@ public class ModelGenerationService {
     }
 
     /** Drops excerpts from the end until the prompt fits; fails if the facts alone do not fit. */
-    private Prompt fitToBudget(FactSheet facts, String factsJson, List<Excerpt> excerpts, String schema) {
+    private Prompt fitToBudget(FactSheet facts, String factsJson, List<Excerpt> excerpts, String schema, C4Graph baseline) {
         var kept = new java.util.ArrayList<>(excerpts);
-        Prompt prompt = PromptBuilder.build(facts, factsJson, kept, schema);
+        Prompt prompt = PromptBuilder.build(facts, factsJson, kept, schema, baseline);
         while (prompt.estimatedTokens() > budget.maxInputTokens() && !kept.isEmpty()) {
             kept.removeLast();
-            prompt = PromptBuilder.build(facts, factsJson, kept, schema);
+            prompt = PromptBuilder.build(facts, factsJson, kept, schema, baseline);
         }
         if (prompt.estimatedTokens() > budget.maxInputTokens()) {
             throw new ModelGenerationException("Fact sheet alone needs ~" + prompt.estimatedTokens()

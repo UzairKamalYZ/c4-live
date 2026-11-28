@@ -23,7 +23,9 @@ io.archlens
 │   ├── model/              C4 graph (C4.Node/Edge/Violation, C4Graph, C4Draft), C4GraphValidator, GenerationStats,
 │                           C4Views (context/containers/components with lifted edges), SourceLinks, ModelArtifacts
 │   ├── prompt/             ExcerptSelector (token-budgeted), SecretRedactor, PromptBuilder, TokenEstimator, LlmBudget
-│   ├── source/             SourceSnapshot (tree + fetched files), FileSelector (what to fetch), IngestLimits
+│   ├── history/            ModelSnapshot (stored model per repo+commit), SnapshotSummary
+│   ├── diff/               GraphDiffer (id, then type+name matching), GraphDiff, DiffGraph (union for the visual diff)
+│   ├── source/             SourceSnapshot (tree + fetched files), FileSelector (what to fetch), IngestLimits, HeadCommit
 │   └── facts/              FactSheet model, FactCollector (evidence-checked builder), ModuleResolver,
 │                           FrameworkCatalog, LanguageDetector
 ├── application/            Use cases. No frameworks.
@@ -39,6 +41,9 @@ io.archlens
 │       ├── json/           JacksonC4JsonCodec: FactSheet JSON, JSON Schema validation, LLM text → C4Draft
 │       ├── compiler/       ModelCompiler impls: Mermaid C4, C4-PlantUML, Structurizr DSL, Markdown report
 │       ├── metrics/        MeteredEventPublisher: per-stage timers, outcome counters
+│       ├── persistence/    JdbcAnalysisRepository, JdbcSnapshotRepository (Postgres JSONB; own Jackson mapper),
+│       │                   in-memory variants for unit tests
+│       ├── cache/          RedisRateLimiter (fixed window, Lua INCR+PEXPIRE, fails open)
 │       └── analysis/       FactExtractor impls: Maven, Gradle, npm, Go, Java (JavaParser), Spring config,
 │                           Dockerfile/compose, Kubernetes/Helm, OpenAPI, Terraform/CDK
 └── config/                 Composition root: the only place that wires adapters to services
@@ -58,6 +63,16 @@ Rules (each is an ArchUnit test — the build fails if broken):
 - Compilers (Mermaid, Structurizr, PlantUML, Markdown) and the drift engine are deterministic code.
 - Same (repo, commitSha) ⇒ cached model, no LLM call.
 - The LLM is behind `LlmPort`; tests use a fake adapter, never the real API.
+
+## Persistence, cache and history
+- Analyses and snapshots live in Postgres; migrations in `backend/src/main/resources/db/migration` (Flyway, never edit
+  an applied migration — add `V<n>__*.sql`).
+- SHA cache: INGEST resolves the default-branch head first (`SourceRepositoryPort.resolveHead`); a stored snapshot for
+  that commit skips download, static analysis and the LLM. Stages are still reported in order (as "reused/skipped").
+- Stable ids across commits: the latest earlier snapshot is passed to the LLM as `<previous-model>`.
+- Diffs ignore descriptions/evidence wording; only name/type/parent/tech changes count as "changed".
+- `POST /api/analyses` is rate-limited per client IP via Redis (`ARCHLENS_RATE_LIMIT_PER_MINUTE`, 0 = off).
+- Tests that need a `SourceRepositoryPort` use `testsupport.FixtureSource` (counts head lookups and fetches).
 
 ## LLM conventions
 - Provider chosen by `ARCHLENS_LLM_PROVIDER` (claude-cli default | command | ollama | openai | anthropic); see `docs/llm-providers.md`.

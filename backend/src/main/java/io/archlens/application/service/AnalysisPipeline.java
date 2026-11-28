@@ -3,16 +3,24 @@ package io.archlens.application.service;
 import io.archlens.application.port.out.AnalysisEventPublisherPort;
 import io.archlens.application.port.out.AnalysisRepositoryPort;
 import io.archlens.application.port.out.LlmPort.LlmException;
+import io.archlens.application.port.out.SnapshotRepositoryPort;
 import io.archlens.application.port.out.SourceRepositoryPort.SourceAccessException;
 import io.archlens.domain.DomainException;
 import io.archlens.domain.analysis.Analysis;
 import io.archlens.domain.analysis.AnalysisEvent;
 import io.archlens.domain.analysis.AnalysisId;
 import io.archlens.domain.analysis.AnalysisStage;
+import io.archlens.domain.facts.FactSheet;
+import io.archlens.domain.history.ModelSnapshot;
+import io.archlens.domain.model.C4Graph;
+import io.archlens.domain.model.GenerationStats;
 import io.archlens.domain.repo.AccessToken;
+import io.archlens.domain.source.HeadCommit;
+import io.archlens.domain.source.SourceSnapshot;
 
 import java.time.Clock;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -29,10 +37,13 @@ public class AnalysisPipeline {
     private final ModelGenerationService modeling;
     private final ModelCompilationService compilation;
     private final AnalysisEventPublisherPort events;
+    private final SnapshotRepositoryPort snapshots;
     private final Clock clock;
 
     public AnalysisPipeline(AnalysisRepositoryPort analyses, FactSheetService facts, ModelGenerationService modeling,
-                            ModelCompilationService compilation, AnalysisEventPublisherPort events, Clock clock) {
+                            ModelCompilationService compilation, AnalysisEventPublisherPort events,
+                            SnapshotRepositoryPort snapshots, Clock clock) {
+        this.snapshots = Objects.requireNonNull(snapshots);
         this.analyses = Objects.requireNonNull(analyses);
         this.facts = Objects.requireNonNull(facts);
         this.modeling = Objects.requireNonNull(modeling);
@@ -41,44 +52,52 @@ public class AnalysisPipeline {
         this.clock = Objects.requireNonNull(clock);
     }
 
+    private record Ingested(HeadCommit head, Optional<ModelSnapshot> cached, SourceSnapshot source) {
+    }
+
+    private record Model(FactSheet facts, C4Graph graph, GenerationStats stats) {
+    }
+
     public void run(AnalysisId id, AccessToken token) {
         Analysis analysis = analyses.findById(id).orElseThrow(() -> new IllegalStateException("Unknown analysis " + id));
         try {
-            var snapshot = stage(analysis, AnalysisStage.INGEST, () -> {
-                var s = facts.ingest(analysis.repo(), token);
-                analysis.pinCommit(s.commitSha());
-                return s;
-            }, s -> s.tree().size() + " files at " + s.commitSha().substring(0, 12) + (s.treeTruncated() ? " (tree truncated)" : "")
-                    + ", " + s.files().size() + " fetched");
+            var ingested = stage(analysis, AnalysisStage.INGEST, () -> {
+                var head = facts.resolveHead(analysis.repo(), token);
+                analysis.pinCommit(head.commitSha());
+                var cached = snapshots.find(analysis.repo(), head.commitSha());
+                if (cached.isPresent()) {
+                    analysis.markFromCache();
+                    return new Ingested(head, cached, null);
+                }
+                return new Ingested(head, Optional.empty(), facts.ingest(analysis.repo(), token, head));
+            }, i -> i.cached().isPresent()
+                    ? "Commit " + i.head().commitSha().substring(0, 12) + " was already modelled: reusing it (no download, no LLM call)"
+                    : i.source().tree().size() + " files at " + i.head().commitSha().substring(0, 12)
+                    + (i.source().treeTruncated() ? " (tree truncated)" : "") + ", " + i.source().files().size() + " fetched");
 
-            var sheet = stage(analysis, AnalysisStage.ANALYZE, () -> {
-                var f = facts.analyze(snapshot);
-                analysis.attachFacts(f);
-                return f;
-            }, f -> f.modules().size() + " modules, " + f.components().size() + " components, " + f.endpoints().size()
-                    + " endpoints" + (f.warnings().isEmpty() ? "" : ", " + f.warnings().size() + " warning(s)"));
-
-            var result = stage(analysis, AnalysisStage.LLM,
-                    () -> modeling.generate(sheet, snapshot, msg -> progress(analysis, AnalysisStage.LLM, msg)),
-                    r -> r.stats().attempts() + " attempt(s), ~" + r.stats().inputTokens() + " input / "
-                            + r.stats().outputTokens() + " output tokens");
+            Model model = ingested.cached().isPresent() ? reuse(analysis, ingested.cached().get()) : generate(analysis, ingested);
 
             stage(analysis, AnalysisStage.VALIDATE, () -> {
-                analysis.attachModel(result.graph(), result.stats());
-                return result.graph();
+                analysis.attachModel(model.graph(), model.stats());
+                return model.graph();
             }, g -> "Schema and evidence checks passed: " + g.nodes().size() + " elements, " + g.edges().size() + " relationships");
 
             stage(analysis, AnalysisStage.COMPILE, () -> {
-                var artifacts = compilation.compile(result.graph(), sheet, result.stats());
+                var artifacts = compilation.compile(model.graph(), model.facts(), model.stats());
                 analysis.attachArtifacts(artifacts);
                 return artifacts;
             }, a -> a.views().size() + " views; Mermaid, Structurizr, PlantUML, Markdown");
 
+            if (ingested.cached().isEmpty()) {
+                snapshots.save(new ModelSnapshot(analysis.repo(), ingested.head().commitSha(), ingested.head().defaultBranch(),
+                        clock.instant(), analysis.id(), model.facts(), model.graph(), model.stats()));
+            }
             analysis.complete(clock.instant());
             analyses.save(analysis);
-            publish(analysis, AnalysisEvent.Type.COMPLETED, AnalysisStage.COMPILE, "Analysis completed", null);
-            LOG.log(System.Logger.Level.INFO, "Analysis {0} of {1} completed: {2} nodes, {3} edges, {4} LLM attempt(s)",
-                    id, analysis.repo(), result.graph().nodes().size(), result.graph().edges().size(), result.stats().attempts());
+            publish(analysis, AnalysisEvent.Type.COMPLETED, AnalysisStage.COMPILE,
+                    analysis.fromCache() ? "Analysis completed (cached model)" : "Analysis completed", null);
+            LOG.log(System.Logger.Level.INFO, "Analysis {0} of {1} completed: {2} nodes, {3} edges, cached={4}",
+                    id, analysis.repo(), model.graph().nodes().size(), model.graph().edges().size(), analysis.fromCache());
         } catch (SourceAccessException e) {
             fail(analysis, e.getMessage());
         } catch (ModelGenerationException e) {
@@ -92,6 +111,35 @@ public class AnalysisPipeline {
             LOG.log(System.Logger.Level.ERROR, "Analysis " + id + " crashed", e);
             fail(analysis, "Internal error (" + e.getClass().getSimpleName() + ")");
         }
+    }
+
+    /** Cache hit: same repo + commit was modelled before — no download, no static analysis, no LLM call. */
+    private Model reuse(Analysis analysis, ModelSnapshot snapshot) {
+        var sheet = stage(analysis, AnalysisStage.ANALYZE, () -> {
+            if (snapshot.facts() != null) analysis.attachFacts(snapshot.facts());
+            return snapshot.facts();
+        }, f -> "Reused facts stored for this commit");
+        return stage(analysis, AnalysisStage.LLM, () -> new Model(sheet, snapshot.graph(), snapshot.stats()),
+                m -> "Skipped: cached model from " + snapshot.createdAt()
+                        + (m.stats() == null ? "" : " (" + m.stats().provider() + ", " + m.stats().model() + ")"));
+    }
+
+    private Model generate(Analysis analysis, Ingested ingested) {
+        var source = ingested.source();
+        var sheet = stage(analysis, AnalysisStage.ANALYZE, () -> {
+            var f = facts.analyze(source);
+            analysis.attachFacts(f);
+            return f;
+        }, f -> f.modules().size() + " modules, " + f.components().size() + " components, " + f.endpoints().size()
+                + " endpoints" + (f.warnings().isEmpty() ? "" : ", " + f.warnings().size() + " warning(s)"));
+
+        C4Graph baseline = snapshots.latestOtherThan(analysis.repo(), ingested.head().commitSha())
+                .map(ModelSnapshot::graph).orElse(null);
+        var result = stage(analysis, AnalysisStage.LLM,
+                () -> modeling.generate(sheet, source, msg -> progress(analysis, AnalysisStage.LLM, msg), baseline),
+                r -> r.stats().attempts() + " attempt(s), ~" + r.stats().inputTokens() + " input / "
+                        + r.stats().outputTokens() + " output tokens");
+        return new Model(sheet, result.graph(), result.stats());
     }
 
     /** Runs one stage: persists the stage change, publishes started/completed events with timing. */

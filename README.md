@@ -4,8 +4,9 @@ Living C4 architecture maps for GitHub repositories: paste a repo URL, get Conte
 Component diagrams grounded in file-path evidence, drift violations against your architecture rules,
 and a per-commit history with diffs.
 
-> Status: **Phases 1–5 done**: paste a repo URL in the UI, watch the pipeline live, browse L1/L2/L3 diagrams and
-> export Mermaid / Structurizr / PlantUML / Markdown. Persistence/history and drift rules come next.
+> Status: **Phases 1–6 done**: paste a repo URL, watch the pipeline live, browse L1/L2/L3 diagrams, export
+> Mermaid / Structurizr / PlantUML / Markdown, and compare commits on the History page. Models are stored per commit,
+> so re-analysing an unchanged commit costs no LLM call. Drift rules come next.
 
 ![ArchLens containers view](docs/examples/ui-containers.png)
 > See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap.
@@ -29,6 +30,11 @@ curl -s -XPOST localhost:8080/api/analyses -H 'content-type: application/json' \
      -d '{"repoUrl":"https://github.com/spring-projects/spring-petclinic"}'
 curl -s localhost:8080/api/analyses/<analysisId> | jq '.status, .generation, .graph.nodes[].id'
 ```
+
+History: `GET /api/repos/<owner>/<repo>/history`, diff: `GET /api/repos/<owner>/<repo>/diff?from=<sha>&to=<sha>`
+(SHA prefixes of ≥ 7 chars work). UI: `/repos/<owner>/<repo>/history`.
+
+![History diff](docs/examples/ui-history-diff.png)
 
 Exports: `GET /api/analyses/<id>/export?format=mermaid|structurizr|plantuml|md` (Mermaid also takes
 `&view=context|containers:<system>|components:<container>`). See [`docs/examples/`](docs/examples/) for real output.
