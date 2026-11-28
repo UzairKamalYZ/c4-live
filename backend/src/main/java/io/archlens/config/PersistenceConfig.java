@@ -2,10 +2,13 @@ package io.archlens.config;
 
 import io.archlens.adapter.out.cache.RedisRateLimiter;
 import io.archlens.adapter.out.compiler.MermaidC4Compiler;
+import io.archlens.adapter.out.persistence.AesGcmTokenCipher;
 import io.archlens.adapter.out.persistence.JdbcAnalysisRepository;
+import io.archlens.adapter.out.persistence.JdbcTokenVault;
 import io.archlens.adapter.out.persistence.JdbcSnapshotRepository;
 import io.archlens.application.port.out.AnalysisRepositoryPort;
 import io.archlens.application.port.out.SnapshotRepositoryPort;
+import io.archlens.application.port.out.TokenVaultPort;
 import io.archlens.application.service.HistoryService;
 import io.archlens.application.service.RateLimitService;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +31,12 @@ class PersistenceConfig {
     @Bean
     AnalysisRepositoryPort analysisRepository(JdbcTemplate jdbc, JdbcSnapshotRepository snapshots) {
         return new JdbcAnalysisRepository(jdbc, snapshots);
+    }
+
+    @Bean
+    TokenVaultPort tokenVault(JdbcTemplate jdbc, Clock clock,
+                              @Value("${archlens.security.token-encryption-key:}") String key) {
+        return new JdbcTokenVault(jdbc, key == null || key.isBlank() ? null : new AesGcmTokenCipher(key), clock);
     }
 
     @Bean

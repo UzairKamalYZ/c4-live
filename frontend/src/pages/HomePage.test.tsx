@@ -53,4 +53,19 @@ describe('HomePage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Rate limit exceeded')
   })
+
+  it('can force a re-analysis', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ analysisId: 'abc' }), { status: 202 }))
+    renderHome()
+
+    await userEvent.type(screen.getByLabelText(/repository url/i), 'https://github.com/acme/shop')
+    await userEvent.click(screen.getByLabelText(/re-analyse even if/i))
+    await userEvent.click(screen.getByRole('button', { name: /analyze/i }))
+
+    await screen.findByText('analysis page')
+    const body = JSON.parse((fetchSpy.mock.calls[0]![1] as RequestInit).body as string)
+    expect(body).toEqual({ repoUrl: 'https://github.com/acme/shop', force: true })
+  })
 })

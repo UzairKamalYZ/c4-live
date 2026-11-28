@@ -29,7 +29,9 @@ class FileSelectorTest {
             "openapi/orders.yaml, API_SPEC",
             "api/swagger.json, API_SPEC",
             "infra/main.tf, IAC",
-            "svc/src/main/java/a/B.java, SOURCE"
+            "svc/src/main/java/a/B.java, SOURCE",
+            "svc/src/main/java/io/x/adapter/out/db/Repo.java, SOURCE",
+            "src/main/java/com/acme/build/Builder.java, SOURCE"
     })
     void categorizesKnownFiles(String path, FileCategory expected) {
         assertThat(FileSelector.categorize(new TreeEntry(path, 10), false)).contains(expected);
@@ -39,6 +41,9 @@ class FileSelectorTest {
     @CsvSource({
             "node_modules/x/package.json",
             "svc/target/classes/application.yml",
+            "out/production/x/A.java",
+            "web/dist/assets/openapi.json",
+            "src/main/node_modules/x/package.json",
             "svc/src/test/java/a/BTest.java",
             "svc/src/test/resources/application.yml",
             "docs/README.md",

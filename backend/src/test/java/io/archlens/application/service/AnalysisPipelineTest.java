@@ -41,7 +41,8 @@ class AnalysisPipelineTest {
                 IngestLimits.defaults());
         var modeling = new ModelGenerationService(llm, new JacksonC4JsonCodec(new ObjectMapper()), LlmBudget.defaults(), CLOCK);
         var compilation = new ModelCompilationService(io.archlens.adapter.out.compiler.DefaultCompilers.all());
-        var pipeline = new AnalysisPipeline(repository, facts, modeling, compilation, events::add, snapshots, CLOCK);
+        var pipeline = new AnalysisPipeline(repository, facts, modeling, compilation, events::add, snapshots,
+                new DriftService(new io.archlens.adapter.out.analysis.ArchlensYmlParser()), CLOCK);
         return new AnalysisService(repository, CLOCK, Runnable::run, pipeline); // synchronous executor
     }
 
@@ -170,5 +171,60 @@ class AnalysisPipelineTest {
         assertThat(llm.requests().get(0).prompt()).doesNotContain("<previous-model");
         assertThat(snapshots.history(new io.archlens.domain.repo.RepoCoordinates("acme", "shop")))
                 .extracting(io.archlens.domain.history.SnapshotSummary::commitSha).contains(nextSha, SampleRepos.SHA);
+    }
+
+    @Test
+    void driftViolationsAreAttachedStoredAndKeptOnCacheHits() {
+        var llm = new FakeLlm().thenAnswer(FakeLlm.shopDraft());
+        var service = service(fixtureSource(), llm);
+
+        var first = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/shop", null))).orElseThrow();
+
+        var violations = first.graph().orElseThrow().violations();
+        assertThat(violations).extracting(io.archlens.domain.model.C4.Violation::ruleId)
+                .contains("domain-independence", "no-cycles", "no-shared-database");
+        assertThat(events).extracting(io.archlens.domain.analysis.AnalysisEvent::message)
+                .anyMatch(m -> m.endsWith(violations.size() + " drift violation(s)"));
+        assertThat(first.artifacts().orElseThrow().document(io.archlens.domain.model.ExportFormat.MARKDOWN).orElseThrow())
+                .contains("no-shared-database");
+
+        var cached = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/shop", null))).orElseThrow();
+        assertThat(cached.fromCache()).isTrue();
+        assertThat(cached.graph().orElseThrow().violations()).isEqualTo(violations);
+    }
+
+    @Test
+    void forceRemodelsTheCommitAndReplacesTheSnapshot() {
+        var llm = new FakeLlm().thenAnswer(FakeLlm.shopDraft());
+        var service = service(fixtureSource(), llm);
+        service.start(new StartAnalysisCommand("https://github.com/acme/shop", null));
+
+        var forced = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/shop", null, true))).orElseThrow();
+
+        assertThat(forced.fromCache()).isFalse();
+        assertThat(llm.requests()).hasSize(2);
+        assertThat(source.fetches.get()).isEqualTo(2);
+        var stored = snapshots.find(new io.archlens.domain.repo.RepoCoordinates("acme", "shop"), SampleRepos.SHA).orElseThrow();
+        assertThat(stored.analysisId()).isEqualTo(forced.id());
+    }
+
+    @Test
+    void repositoryArchlensYmlIsHonoured() {
+        source = new io.archlens.testsupport.FixtureSource(() -> {
+            var s = SampleRepos.snapshot("shop");
+            var tree = new java.util.ArrayList<>(s.tree());
+            String yml = "rules:\n  no-shared-database: false\n  no-cycles: false\n";
+            tree.add(new io.archlens.domain.source.TreeEntry("archlens.yml", yml.length()));
+            var files = new java.util.LinkedHashMap<>(s.files());
+            files.put("archlens.yml", yml);
+            return new io.archlens.domain.source.SourceSnapshot(s.repo(), s.defaultBranch(), s.commitSha(), tree,
+                    s.treeTruncated(), files, s.skippedFiles());
+        });
+        var service = service(source, new FakeLlm().thenAnswer(FakeLlm.shopDraft()));
+
+        var analysis = service.find(service.start(new StartAnalysisCommand("https://github.com/acme/shop", null))).orElseThrow();
+
+        assertThat(analysis.graph().orElseThrow().violations()).extracting(io.archlens.domain.model.C4.Violation::ruleId)
+                .contains("domain-independence").doesNotContain("no-shared-database", "no-cycles");
     }
 }

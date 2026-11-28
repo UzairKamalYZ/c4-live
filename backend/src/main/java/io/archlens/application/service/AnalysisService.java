@@ -3,6 +3,7 @@ package io.archlens.application.service;
 import io.archlens.application.port.in.GetAnalysisQuery;
 import io.archlens.application.port.in.StartAnalysisUseCase;
 import io.archlens.application.port.out.AnalysisRepositoryPort;
+import io.archlens.application.port.out.TokenVaultPort;
 import io.archlens.domain.analysis.Analysis;
 import io.archlens.domain.analysis.AnalysisId;
 import io.archlens.domain.repo.RepoCoordinates;
@@ -22,8 +23,16 @@ public class AnalysisService implements StartAnalysisUseCase, GetAnalysisQuery {
     private final Clock clock;
     private final Executor executor;
     private final AnalysisPipeline pipeline;
+    private final TokenVaultPort tokens;
 
     public AnalysisService(AnalysisRepositoryPort analyses, Clock clock, Executor executor, AnalysisPipeline pipeline) {
+        this(analyses, clock, executor, pipeline, null);
+    }
+
+    /** @param tokens where user tokens are remembered (encrypted) for webhook re-analysis; null = never */
+    public AnalysisService(AnalysisRepositoryPort analyses, Clock clock, Executor executor, AnalysisPipeline pipeline,
+                           TokenVaultPort tokens) {
+        this.tokens = tokens;
         this.analyses = Objects.requireNonNull(analyses);
         this.clock = Objects.requireNonNull(clock);
         this.executor = Objects.requireNonNull(executor);
@@ -36,7 +45,9 @@ public class AnalysisService implements StartAnalysisUseCase, GetAnalysisQuery {
         var analysis = Analysis.queue(repo, clock.instant());
         analyses.save(analysis);
         var token = command.token();
-        executor.execute(() -> pipeline.run(analysis.id(), token));
+        if (tokens != null && token.isPresent()) tokens.store(repo, token);
+        boolean force = command.force();
+        executor.execute(() -> pipeline.run(analysis.id(), token, force));
         return analysis.id();
     }
 

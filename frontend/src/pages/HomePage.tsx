@@ -7,6 +7,7 @@ export default function HomePage() {
   const [repoUrl, setRepoUrl] = useState('')
   const [token, setToken] = useState('')
   const [showToken, setShowToken] = useState(false)
+  const [force, setForce] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -19,7 +20,7 @@ export default function HomePage() {
     }
     setSubmitting(true)
     try {
-      const { analysisId } = await api.startAnalysis(repoUrl.trim(), token)
+      const { analysisId } = await api.startAnalysis(repoUrl.trim(), token, force)
       navigate(`/analyses/${analysisId}`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reach the ArchLens API')
@@ -83,6 +84,10 @@ export default function HomePage() {
             </div>
           )}
         </div>
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
+          Re-analyse even if this commit was analysed before (new LLM call)
+        </label>
         {error && (
           <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
             {error}

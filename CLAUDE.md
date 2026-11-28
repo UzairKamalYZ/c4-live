@@ -23,6 +23,7 @@ io.archlens
 │   ├── model/              C4 graph (C4.Node/Edge/Violation, C4Graph, C4Draft), C4GraphValidator, GenerationStats,
 │                           C4Views (context/containers/components with lifted edges), SourceLinks, ModelArtifacts
 │   ├── prompt/             ExcerptSelector (token-budgeted), SecretRedactor, PromptBuilder, TokenEstimator, LlmBudget
+│   ├── drift/              DriftEngine (built-in + archlens.yml rules), DriftConfig, PackagePattern (ArchUnit-style)
 │   ├── history/            ModelSnapshot (stored model per repo+commit), SnapshotSummary
 │   ├── diff/               GraphDiffer (id, then type+name matching), GraphDiff, DiffGraph (union for the visual diff)
 │   ├── source/             SourceSnapshot (tree + fetched files), FileSelector (what to fetch), IngestLimits, HeadCommit
@@ -33,7 +34,7 @@ io.archlens
 │   ├── port/out/           Outbound ports (interfaces) — LlmPort, SourceRepositoryPort, AnalysisRepositoryPort…
 │   └── service/            Use-case implementations (plain classes)
 ├── adapter/
-│   ├── in/web/             REST + SSE controllers (AnalysisEventsController), DTOs, exception mapping.
+│   ├── in/web/             REST + SSE controllers, WebhookController (HMAC-verified), rate-limit interceptor, DTOs.
 │   └── out/<tech>/         persistence, github, analysis, llm, compiler, cache — implement outbound ports
 │       ├── github/         GitHubSourceRepository (REST: repo → commit → tree → contents)
 │       ├── llm/            LlmPort impls: CommandLineLlm (+ClaudeCli preset), OllamaLlm, OpenAiCompatibleLlm,
@@ -42,10 +43,11 @@ io.archlens
 │       ├── compiler/       ModelCompiler impls: Mermaid C4, C4-PlantUML, Structurizr DSL, Markdown report
 │       ├── metrics/        MeteredEventPublisher: per-stage timers, outcome counters
 │       ├── persistence/    JdbcAnalysisRepository, JdbcSnapshotRepository (Postgres JSONB; own Jackson mapper),
+│       │                   JdbcTokenVault + AesGcmTokenCipher (user tokens, AES-256-GCM, repo key as AAD),
 │       │                   in-memory variants for unit tests
 │       ├── cache/          RedisRateLimiter (fixed window, Lua INCR+PEXPIRE, fails open)
 │       └── analysis/       FactExtractor impls: Maven, Gradle, npm, Go, Java (JavaParser), Spring config,
-│                           Dockerfile/compose, Kubernetes/Helm, OpenAPI, Terraform/CDK
+│                           Dockerfile/compose, Kubernetes/Helm, OpenAPI, Terraform/CDK; ArchlensYmlParser
 └── config/                 Composition root: the only place that wires adapters to services
 ```
 
@@ -73,6 +75,21 @@ Rules (each is an ArchUnit test — the build fails if broken):
 - Diffs ignore descriptions/evidence wording; only name/type/parent/tech changes count as "changed".
 - `POST /api/analyses` is rate-limited per client IP via Redis (`ARCHLENS_RATE_LIMIT_PER_MINUTE`, 0 = off).
 - Tests that need a `SourceRepositoryPort` use `testsupport.FixtureSource` (counts head lookups and fetches).
+
+## Drift conventions
+- Drift rules are deterministic domain code (`domain.drift`); they run at VALIDATE on fresh models only and the
+  violations are stored with the snapshot (a cached commit keeps its violations; `force` re-evaluates).
+- New built-in rule = a method in `DriftEngine` + id/default severity in `DriftConfig.BUILT_IN` + docs in
+  `docs/archlens-yml.md` + a test in `DriftEngineTest`. The sample `shop` repo deliberately has drift (domain→infra,
+  domain→Spring/JPA, a package cycle, a shared database) — tests rely on it.
+- Bad `archlens.yml` content never fails an analysis: it becomes a low `archlens-config` finding.
+- This repo has its own `archlens.yml` (dogfooding the hexagonal rules).
+
+## Webhooks and tokens
+- `POST /api/webhooks/github`: HMAC-SHA256 (`X-Hub-Signature-256`) verified in constant time; 503 without
+  `ARCHLENS_WEBHOOK_SECRET`; only pushes to the default branch start an analysis (the SHA cache dedupes redeliveries).
+- User tokens are stored only if `ARCHLENS_TOKEN_ENCRYPTION_KEY` is set, encrypted with AES-256-GCM, for webhook
+  re-analysis of private repos. Never log or return them.
 
 ## LLM conventions
 - Provider chosen by `ARCHLENS_LLM_PROVIDER` (claude-cli default | command | ollama | openai | anthropic); see `docs/llm-providers.md`.

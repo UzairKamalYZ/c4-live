@@ -167,4 +167,30 @@ class PersistenceIT {
         assertThat(new RedisRateLimiter(new StringRedisTemplate(dead)).hit("k", Duration.ofSeconds(1))).isZero();
         dead.destroy();
     }
+
+    @Test
+    void tokenVaultStoresOnlyCiphertextAndRoundTrips() {
+        var ds = new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        var jdbc = new JdbcTemplate(ds);
+        var key = java.util.Base64.getEncoder().encodeToString(new byte[32]);
+        var vault = new JdbcTokenVault(jdbc, new AesGcmTokenCipher(key), java.time.Clock.systemUTC());
+        var repo = new RepoCoordinates("acme", "private");
+
+        vault.store(repo, io.archlens.domain.repo.AccessToken.of("ghp_very_secret_token"));
+
+        String stored = jdbc.queryForObject("select encrypted_token from repository where repo_key = 'acme/private'", String.class);
+        assertThat(stored).startsWith("v1:").doesNotContain("ghp_very_secret_token");
+        assertThat(vault.find(repo).orElseThrow().reveal()).contains("ghp_very_secret_token");
+        assertThat(vault.find(new RepoCoordinates("acme", "other"))).isEmpty();
+
+        // a different key cannot read it (and does not fail the caller)
+        var otherKey = java.util.Base64.getEncoder().encodeToString(new byte[32]).replace('A', 'B');
+        assertThat(new JdbcTokenVault(jdbc, new AesGcmTokenCipher(otherKey), java.time.Clock.systemUTC()).find(repo)).isEmpty();
+
+        // without a key nothing is stored or returned
+        var disabled = new JdbcTokenVault(jdbc, null, java.time.Clock.systemUTC());
+        disabled.store(new RepoCoordinates("acme", "plain"), io.archlens.domain.repo.AccessToken.of("ghp_x"));
+        assertThat(jdbc.queryForList("select encrypted_token from repository where repo_key = 'acme/plain'", String.class)).isEmpty();
+        assertThat(disabled.find(repo)).isEmpty();
+    }
 }

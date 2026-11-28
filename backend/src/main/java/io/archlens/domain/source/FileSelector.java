@@ -15,9 +15,13 @@ import java.util.regex.Pattern;
  */
 public final class FileSelector {
 
-    private static final Set<String> EXCLUDED_DIRS = Set.of(
-            "node_modules", "vendor", ".git", "target", "build", "dist", "out", ".idea", ".vscode",
-            ".gradle", ".mvn", "__pycache__", ".next", "coverage", ".terraform", "bower_components");
+    private static final Set<String> ALWAYS_EXCLUDED = Set.of(
+            "node_modules", "vendor", ".git", ".idea", ".vscode", ".gradle", ".mvn", "__pycache__", ".next",
+            ".terraform", "bower_components");
+    private static final Set<String> BUILD_OUTPUT_DIRS = Set.of("target", "build", "dist", "out", "coverage");
+
+    /** Root-level drift configuration, highest fetch priority. */
+    public static final List<String> ARCHLENS_CONFIG_FILES = List.of("archlens.yml", "archlens.yaml", ".archlens.yml", ".archlens.yaml");
 
     private static final Set<String> BUILD_FILES = Set.of(
             "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
@@ -45,6 +49,7 @@ public final class FileSelector {
         }
         String name = entry.fileName();
         String lower = name.toLowerCase(Locale.ROOT);
+        if (ARCHLENS_CONFIG_FILES.contains(path)) return Optional.of(FileCategory.ARCHLENS_CONFIG);
         if (BUILD_FILES.contains(name)) return Optional.of(FileCategory.BUILD);
         if (README.matcher(name).matches() && entry.directory().isEmpty()) return Optional.of(FileCategory.README);
         if (DOCKERFILE.matcher(name).matches()) return Optional.of(FileCategory.CONTAINER);
@@ -95,11 +100,17 @@ public final class FileSelector {
         return new Selection(List.copyOf(selected), List.copyOf(skipped));
     }
 
+    /**
+     * Vendored/generated directories are skipped. Build-output names ({@code out}, {@code build}, …)
+     * are only skipped outside a {@code src/} tree, because inside it they are ordinary packages
+     * (e.g. hexagonal {@code adapter/out}).
+     */
     public static boolean isExcluded(String path) {
+        boolean inSources = false;
         for (String segment : path.split("/")) {
-            if (EXCLUDED_DIRS.contains(segment)) {
-                return true;
-            }
+            if (ALWAYS_EXCLUDED.contains(segment)) return true;
+            if (!inSources && BUILD_OUTPUT_DIRS.contains(segment)) return true;
+            if (segment.equals("src")) inSources = true;
         }
         return false;
     }

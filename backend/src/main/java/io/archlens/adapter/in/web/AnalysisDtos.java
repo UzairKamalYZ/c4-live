@@ -16,11 +16,13 @@ final class AnalysisDtos {
 
     record StartAnalysisRequest(
             @NotBlank @Size(max = 300) String repoUrl,
-            @Size(max = 500) String token) {
+            @Size(max = 500) String token,
+            Boolean force) {
 
         @Override
         public String toString() {
-            return "StartAnalysisRequest[repoUrl=" + repoUrl + ", token=" + (token == null ? "none" : "****") + "]";
+            return "StartAnalysisRequest[repoUrl=" + repoUrl + ", token=" + (token == null ? "none" : "****")
+                    + ", force=" + force + "]";
         }
     }
 

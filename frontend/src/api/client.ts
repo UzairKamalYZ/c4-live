@@ -177,10 +177,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const enc = encodeURIComponent
 
 export const api = {
-  startAnalysis: (repoUrl: string, token?: string) =>
+  startAnalysis: (repoUrl: string, token?: string, force = false) =>
     request<StartAnalysisResponse>('/api/analyses', {
       method: 'POST',
-      body: JSON.stringify({ repoUrl, token: token || undefined }),
+      body: JSON.stringify({ repoUrl, token: token || undefined, force: force || undefined }),
     }),
   getAnalysis: (id: string) => request<AnalysisSummary>(`/api/analyses/${enc(id)}`),
   eventsUrl: (id: string) => `/api/analyses/${enc(id)}/events`,

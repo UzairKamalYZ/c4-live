@@ -1,0 +1,26 @@
+# ArchLens analysing itself: the same hexagonal rules HexagonalArchitectureTest enforces at build time.
+version: 1
+frameworks:
+  - org.springframework
+  - jakarta
+  - com.fasterxml.jackson
+  - org.hibernate
+  - io.micrometer
+  - org.slf4j
+  - com.anthropic
+forbidden:
+  - id: domain-is-innermost
+    from: "io.archlens.domain.."
+    to: "io.archlens.application.."
+    severity: high
+    reason: "The domain must not know use cases; move the shared type into the domain."
+  - id: application-is-framework-free
+    from: "io.archlens.application.."
+    to: "org.springframework.."
+    severity: high
+    reason: "Use cases are plain Java; wire them in io.archlens.config."
+  - id: inbound-adapters-use-inbound-ports
+    from: "io.archlens.adapter.in.."
+    to: "io.archlens.application.service.."
+    severity: medium
+    reason: "Controllers call use cases through application.port.in only."

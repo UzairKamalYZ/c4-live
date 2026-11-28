@@ -37,7 +37,8 @@ class AnalysisController {
 
     @PostMapping
     ResponseEntity<AnalysisDtos.StartAnalysisResponse> start(@Valid @RequestBody AnalysisDtos.StartAnalysisRequest request) {
-        var id = startAnalysis.start(new StartAnalysisCommand(request.repoUrl(), AccessToken.of(request.token())));
+        var id = startAnalysis.start(new StartAnalysisCommand(request.repoUrl(), AccessToken.of(request.token()),
+                Boolean.TRUE.equals(request.force())));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(new AnalysisDtos.StartAnalysisResponse(id.toString()));
     }
 

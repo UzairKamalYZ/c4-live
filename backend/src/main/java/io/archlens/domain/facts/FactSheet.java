@@ -127,12 +127,22 @@ public record FactSheet(
     public record ImportEdge(String from, String to, int weight, List<String> evidence) implements Evidenced {
     }
 
-    /** Internal dependencies only (imports of packages declared in this repo). */
-    public record ImportGraph(List<PackageNode> packages, List<ImportEdge> packageEdges, List<ImportEdge> moduleEdges) {
+    /**
+     * Package and module dependencies. {@code packageEdges}/{@code moduleEdges} are internal (packages
+     * declared in this repo); {@code externalImports} are imports of third-party packages (JDK excluded),
+     * used by drift rules such as "domain must not depend on frameworks".
+     */
+    public record ImportGraph(List<PackageNode> packages, List<ImportEdge> packageEdges, List<ImportEdge> moduleEdges,
+                              List<ImportEdge> externalImports) {
         public ImportGraph {
-            packages = List.copyOf(packages);
-            packageEdges = List.copyOf(packageEdges);
-            moduleEdges = List.copyOf(moduleEdges);
+            packages = packages == null ? List.of() : List.copyOf(packages);
+            packageEdges = packageEdges == null ? List.of() : List.copyOf(packageEdges);
+            moduleEdges = moduleEdges == null ? List.of() : List.copyOf(moduleEdges);
+            externalImports = externalImports == null ? List.of() : List.copyOf(externalImports); // absent in old snapshots
+        }
+
+        public ImportGraph(List<PackageNode> packages, List<ImportEdge> packageEdges, List<ImportEdge> moduleEdges) {
+            this(packages, packageEdges, moduleEdges, List.of());
         }
     }
 }

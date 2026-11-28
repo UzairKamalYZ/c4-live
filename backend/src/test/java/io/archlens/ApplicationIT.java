@@ -41,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ApplicationIT {
 
     static final int RATE_LIMIT = 4;
+    static final String WEBHOOK_SECRET = "it-webhook-secret";
 
     @Container
     @ServiceConnection
@@ -64,6 +65,8 @@ class ApplicationIT {
     static void github(DynamicPropertyRegistry registry) {
         registry.add("archlens.github.api-url", () -> GITHUB.baseUri().toString());
         registry.add("archlens.security.rate-limit-per-minute", () -> String.valueOf(RATE_LIMIT));
+        registry.add("archlens.security.webhook-secret", () -> WEBHOOK_SECRET);
+        registry.add("archlens.security.token-encryption-key", () -> java.util.Base64.getEncoder().encodeToString(new byte[32]));
     }
 
     @AfterAll
@@ -141,6 +144,9 @@ class ApplicationIT {
         assertThat((Map<String, Object>) analysis.get("generation")).containsEntry("attempts", 1).containsEntry("provider", "fake");
         var views = (List<Map<String, Object>>) analysis.get("views");
         assertThat(views).extracting(v -> v.get("key")).startsWith("context", "containers:acme-shop");
+        var violations = (List<Map<String, Object>>) graph.get("violations");
+        assertThat(violations).extracting(v -> v.get("ruleId")).contains("no-shared-database", "domain-independence");
+        assertThat(violations).allSatisfy(v -> assertThat(v.get("severity")).isIn("high", "medium", "low"));
         assertThat((String) views.getFirst().get("mermaid")).startsWith("C4Context");
 
         var report = http.getForEntity("/api/analyses/" + id + "/export?format=md", String.class);
@@ -221,5 +227,52 @@ class ApplicationIT {
         assertThat(last.body()).contains("At most " + RATE_LIMIT + " analyses per minute");
         // reads are not limited
         assertThat(http.getForEntity("/api/repos/acme/shop/history", String.class).getStatusCode().value()).isEqualTo(200);
+    }
+
+    private java.net.http.HttpResponse<String> webhook(String event, String body, String signature) throws Exception {
+        var builder = java.net.http.HttpRequest.newBuilder(java.net.URI.create(http.getRootUri() + "/api/webhooks/github"))
+                .header("Content-Type", "application/json").header("X-GitHub-Event", event)
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body));
+        if (signature != null) builder.header("X-Hub-Signature-256", signature);
+        return java.net.http.HttpClient.newHttpClient().send(builder.build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String sign(String body) throws Exception {
+        var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(WEBHOOK_SECRET.getBytes(), "HmacSHA256"));
+        return "sha256=" + java.util.HexFormat.of().formatHex(mac.doFinal(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Order(4)
+    @SuppressWarnings("unchecked")
+    void signedPushWebhookTriggersReanalysis() throws Exception {
+        String ping = "{\"zen\":\"Keep it logically awesome.\"}";
+        assertThat(webhook("ping", ping, sign(ping)).statusCode()).isEqualTo(200);
+        assertThat(webhook("ping", ping, null).statusCode()).isEqualTo(401);
+        assertThat(webhook("ping", ping, "sha256=" + "0".repeat(64)).statusCode()).isEqualTo(401);
+
+        String otherBranch = """
+                {"ref":"refs/heads/feature","after":"0123456789abcdef0123456789abcdef01234567",
+                 "repository":{"name":"shop","owner":{"login":"acme"},"default_branch":"main"}}""";
+        var ignored = webhook("push", otherBranch, sign(otherBranch));
+        assertThat(ignored.statusCode()).isEqualTo(200);
+        assertThat(ignored.body()).contains("ignored");
+
+        String push = otherBranch.replace("refs/heads/feature", "refs/heads/main");
+        var accepted = webhook("push", push, sign(push));
+        assertThat(accepted.statusCode()).isEqualTo(202);
+        var id = (String) new com.fasterxml.jackson.databind.ObjectMapper().readValue(accepted.body(), Map.class).get("analysisId");
+
+        Map<String, Object> analysis = Map.of();
+        Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
+        while (Instant.now().isBefore(deadline)) {
+            analysis = http.getForObject("/api/analyses/" + id, Map.class);
+            if ("COMPLETED".equals(analysis.get("status")) || "FAILED".equals(analysis.get("status"))) break;
+            Thread.sleep(100);
+        }
+        assertThat(analysis).containsEntry("status", "COMPLETED").containsEntry("fromCache", true);
+        // tampered body with the old signature is rejected
+        assertThat(webhook("push", push.replace("shop", "evil"), sign(push)).statusCode()).isEqualTo(401);
     }
 }

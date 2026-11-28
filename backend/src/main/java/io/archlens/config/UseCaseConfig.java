@@ -1,12 +1,16 @@
 package io.archlens.config;
 
+import io.archlens.adapter.out.analysis.ArchlensYmlParser;
 import io.archlens.adapter.out.compiler.DefaultCompilers;
 import io.archlens.adapter.out.metrics.MeteredEventPublisher;
 import io.archlens.application.port.out.AnalysisRepositoryPort;
 import io.archlens.application.port.out.SnapshotRepositoryPort;
+import io.archlens.application.port.out.TokenVaultPort;
 import io.archlens.application.service.AnalysisEventBus;
 import io.archlens.application.service.AnalysisPipeline;
 import io.archlens.application.service.AnalysisService;
+import io.archlens.application.service.DriftService;
+import io.archlens.application.service.WebhookService;
 import io.archlens.application.service.ExportService;
 import io.archlens.application.service.ModelCompilationService;
 import io.archlens.application.service.FactSheetService;
@@ -54,7 +58,7 @@ class UseCaseConfig {
                                       AnalysisEventBus bus, MeterRegistry registry, SnapshotRepositoryPort snapshots,
                                       Clock clock) {
         return new AnalysisPipeline(analyses, facts, modeling, compilation, new MeteredEventPublisher(bus, registry),
-                snapshots, clock);
+                snapshots, new DriftService(new ArchlensYmlParser()), clock);
     }
 
     @Bean
@@ -64,7 +68,13 @@ class UseCaseConfig {
 
     @Bean
     AnalysisService analysisService(AnalysisRepositoryPort analyses, Clock clock, ExecutorService analysisExecutor,
-                                    AnalysisPipeline pipeline) {
-        return new AnalysisService(analyses, clock, analysisExecutor, pipeline);
+                                    AnalysisPipeline pipeline, TokenVaultPort tokens) {
+        return new AnalysisService(analyses, clock, analysisExecutor, pipeline, tokens);
+    }
+
+    @Bean
+    WebhookService webhookService(@Value("${archlens.security.webhook-secret:}") String secret,
+                                  AnalysisService analyses, TokenVaultPort tokens) {
+        return new WebhookService(secret, analyses, tokens);
     }
 }

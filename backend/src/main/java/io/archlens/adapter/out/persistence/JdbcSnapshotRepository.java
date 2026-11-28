@@ -59,12 +59,23 @@ public class JdbcSnapshotRepository implements SnapshotRepositoryPort {
 
     @Override
     public void save(ModelSnapshot s) {
+        upsert(s, "DO NOTHING");
+    }
+
+    @Override
+    public void replace(ModelSnapshot s) {
+        upsert(s, """
+                DO UPDATE SET branch = EXCLUDED.branch, created_at = EXCLUDED.created_at, analysis_id = EXCLUDED.analysis_id,
+                    graph = EXCLUDED.graph, fact_sheet = EXCLUDED.fact_sheet, generation = EXCLUDED.generation""");
+    }
+
+    private void upsert(ModelSnapshot s, String onConflict) {
         UUID repoId = RepositoryRows.ensure(jdbc, s.repo());
         jdbc.update("""
                 INSERT INTO snapshot (repository_id, commit_sha, branch, created_at, analysis_id, graph, fact_sheet, generation)
                 VALUES (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb)
-                ON CONFLICT (repository_id, commit_sha) DO NOTHING
-                """, repoId, s.commitSha(), s.branch(), OffsetDateTime.ofInstant(s.createdAt(), ZoneOffset.UTC),
+                ON CONFLICT (repository_id, commit_sha)
+                """ + onConflict, repoId, s.commitSha(), s.branch(), OffsetDateTime.ofInstant(s.createdAt(), ZoneOffset.UTC),
                 s.analysisId() == null ? null : s.analysisId().value(),
                 PersistenceJson.write(s.graph()), PersistenceJson.write(s.facts()), PersistenceJson.write(s.stats()));
     }

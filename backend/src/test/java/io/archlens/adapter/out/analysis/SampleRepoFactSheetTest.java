@@ -193,6 +193,10 @@ class SampleRepoFactSheetTest {
                         tuple("com.acme.order.infrastructure", "com.acme.order.domain"))
                 .noneMatch(t -> t.toList().contains("org.springframework.web.bind.annotation"));
         assertThat(sheet.importGraph().moduleEdges()).isEmpty(); // services don't import each other
+        assertThat(sheet.importGraph().externalImports()).extracting(ImportEdge::from, ImportEdge::to)
+                .contains(tuple("com.acme.order.domain", "org.springframework.stereotype"),
+                        tuple("com.acme.order.domain", "jakarta.persistence"))
+                .noneMatch(t -> String.valueOf(t.toList().get(1)).startsWith("java."));
     }
 
     @Test

@@ -18,6 +18,9 @@ public interface SnapshotRepositoryPort {
     /** Idempotent: an existing snapshot for the same commit is kept. */
     void save(ModelSnapshot snapshot);
 
+    /** Overwrites the snapshot of the same commit (forced re-analysis). */
+    void replace(ModelSnapshot snapshot);
+
     /** Newest first. */
     List<SnapshotSummary> history(RepoCoordinates repo);
 }

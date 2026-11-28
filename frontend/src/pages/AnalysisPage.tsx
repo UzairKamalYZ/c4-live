@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, type AnalysisEvent, type AnalysisSummary } from '../api/client'
 import { subscribeToAnalysis } from '../api/events'
 import ArchitectureView from '../analysis/ArchitectureView'
+import DriftPanel from '../analysis/DriftPanel'
 import ProgressSteps from '../analysis/ProgressSteps'
 import { initialProgress, reduceProgress } from '../analysis/progress'
 
@@ -89,6 +90,7 @@ export default function AnalysisPage() {
               )}
             </p>
           )}
+          <DriftPanel violations={analysis.graph!.violations} repo={analysis.repo} sha={analysis.graph!.commitSha} />
           <ArchitectureView analysis={analysis} />
           {analysis.graph!.unknowns.length > 0 && (
             <section className="rounded-lg border border-amber-200 bg-amber-50 p-4">

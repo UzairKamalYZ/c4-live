@@ -36,6 +36,11 @@ public class InMemorySnapshotRepository implements SnapshotRepositoryPort {
     }
 
     @Override
+    public void replace(ModelSnapshot snapshot) {
+        store.put(key(snapshot.repo(), snapshot.commitSha()), snapshot);
+    }
+
+    @Override
     public List<SnapshotSummary> history(RepoCoordinates repo) {
         return all(repo).stream().map(ModelSnapshot::summary).toList();
     }

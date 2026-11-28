@@ -38,12 +38,14 @@ public class AnalysisPipeline {
     private final ModelCompilationService compilation;
     private final AnalysisEventPublisherPort events;
     private final SnapshotRepositoryPort snapshots;
+    private final DriftService drift;
     private final Clock clock;
 
     public AnalysisPipeline(AnalysisRepositoryPort analyses, FactSheetService facts, ModelGenerationService modeling,
                             ModelCompilationService compilation, AnalysisEventPublisherPort events,
-                            SnapshotRepositoryPort snapshots, Clock clock) {
+                            SnapshotRepositoryPort snapshots, DriftService drift, Clock clock) {
         this.snapshots = Objects.requireNonNull(snapshots);
+        this.drift = Objects.requireNonNull(drift);
         this.analyses = Objects.requireNonNull(analyses);
         this.facts = Objects.requireNonNull(facts);
         this.modeling = Objects.requireNonNull(modeling);
@@ -59,12 +61,17 @@ public class AnalysisPipeline {
     }
 
     public void run(AnalysisId id, AccessToken token) {
+        run(id, token, false);
+    }
+
+    /** @param force ignore a stored model for this commit: re-run static analysis, LLM and drift, replace the snapshot */
+    public void run(AnalysisId id, AccessToken token, boolean force) {
         Analysis analysis = analyses.findById(id).orElseThrow(() -> new IllegalStateException("Unknown analysis " + id));
         try {
             var ingested = stage(analysis, AnalysisStage.INGEST, () -> {
                 var head = facts.resolveHead(analysis.repo(), token);
                 analysis.pinCommit(head.commitSha());
-                var cached = snapshots.find(analysis.repo(), head.commitSha());
+                var cached = force ? Optional.<ModelSnapshot>empty() : snapshots.find(analysis.repo(), head.commitSha());
                 if (cached.isPresent()) {
                     analysis.markFromCache();
                     return new Ingested(head, cached, null);
@@ -77,27 +84,33 @@ public class AnalysisPipeline {
 
             Model model = ingested.cached().isPresent() ? reuse(analysis, ingested.cached().get()) : generate(analysis, ingested);
 
-            stage(analysis, AnalysisStage.VALIDATE, () -> {
-                analysis.attachModel(model.graph(), model.stats());
-                return model.graph();
-            }, g -> "Schema and evidence checks passed: " + g.nodes().size() + " elements, " + g.edges().size() + " relationships");
+            // drift rules run on fresh models; a cached model already carries the violations of its commit
+            C4Graph graph = stage(analysis, AnalysisStage.VALIDATE, () -> {
+                C4Graph g = ingested.cached().isPresent() ? model.graph()
+                        : model.graph().withViolations(drift.evaluate(model.graph(), model.facts(), ingested.source()));
+                analysis.attachModel(g, model.stats());
+                return g;
+            }, g -> "Schema and evidence checks passed: " + g.nodes().size() + " elements, " + g.edges().size()
+                    + " relationships · " + g.violations().size() + " drift violation(s)");
 
             stage(analysis, AnalysisStage.COMPILE, () -> {
-                var artifacts = compilation.compile(model.graph(), model.facts(), model.stats());
+                var artifacts = compilation.compile(graph, model.facts(), model.stats());
                 analysis.attachArtifacts(artifacts);
                 return artifacts;
             }, a -> a.views().size() + " views; Mermaid, Structurizr, PlantUML, Markdown");
 
             if (ingested.cached().isEmpty()) {
-                snapshots.save(new ModelSnapshot(analysis.repo(), ingested.head().commitSha(), ingested.head().defaultBranch(),
-                        clock.instant(), analysis.id(), model.facts(), model.graph(), model.stats()));
+                var snapshot = new ModelSnapshot(analysis.repo(), ingested.head().commitSha(), ingested.head().defaultBranch(),
+                        clock.instant(), analysis.id(), model.facts(), graph, model.stats());
+                if (force) snapshots.replace(snapshot);
+                else snapshots.save(snapshot);
             }
             analysis.complete(clock.instant());
             analyses.save(analysis);
             publish(analysis, AnalysisEvent.Type.COMPLETED, AnalysisStage.COMPILE,
                     analysis.fromCache() ? "Analysis completed (cached model)" : "Analysis completed", null);
             LOG.log(System.Logger.Level.INFO, "Analysis {0} of {1} completed: {2} nodes, {3} edges, cached={4}",
-                    id, analysis.repo(), model.graph().nodes().size(), model.graph().edges().size(), analysis.fromCache());
+                    id, analysis.repo(), graph.nodes().size(), graph.edges().size(), analysis.fromCache());
         } catch (SourceAccessException e) {
             fail(analysis, e.getMessage());
         } catch (ModelGenerationException e) {

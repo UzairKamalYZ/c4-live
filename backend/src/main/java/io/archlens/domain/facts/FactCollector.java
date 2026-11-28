@@ -216,9 +216,14 @@ public final class FactCollector {
         });
 
         var packageEdges = new ArrayList<ImportEdge>();
+        var externalEdges = new ArrayList<ImportEdge>();
         var moduleEdgeFiles = new TreeMap<String, Map<String, Set<String>>>();
         packageImports.forEach((from, targets) -> targets.forEach((to, files) -> {
-            if (!packageFiles.containsKey(to) || !packageFiles.containsKey(from)) return; // external
+            if (!packageFiles.containsKey(from)) return;
+            if (!packageFiles.containsKey(to)) { // third-party (JDK is never architecture-relevant)
+                if (!to.startsWith("java.")) externalEdges.add(new ImportEdge(from, to, files.size(), limit(files)));
+                return;
+            }
             packageEdges.add(new ImportEdge(from, to, files.size(), limit(files)));
             String fromModule = packageModule.get(from);
             String toModule = packageModule.get(to);
@@ -231,7 +236,7 @@ public final class FactCollector {
         var moduleEdges = new ArrayList<ImportEdge>();
         moduleEdgeFiles.forEach((from, targets) -> targets.forEach((to, files) ->
                 moduleEdges.add(new ImportEdge(from, to, files.size(), limit(files)))));
-        return new ImportGraph(packages, packageEdges, moduleEdges);
+        return new ImportGraph(packages, packageEdges, moduleEdges, externalEdges);
     }
 
     private static List<String> limit(Set<String> files) {

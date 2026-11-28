@@ -4,9 +4,10 @@ Living C4 architecture maps for GitHub repositories: paste a repo URL, get Conte
 Component diagrams grounded in file-path evidence, drift violations against your architecture rules,
 and a per-commit history with diffs.
 
-> Status: **Phases 1–6 done**: paste a repo URL, watch the pipeline live, browse L1/L2/L3 diagrams, export
-> Mermaid / Structurizr / PlantUML / Markdown, and compare commits on the History page. Models are stored per commit,
-> so re-analysing an unchanged commit costs no LLM call. Drift rules come next.
+> Status: **all 7 phases done**: paste a repo URL, watch the pipeline live, browse L1/L2/L3 diagrams, see
+> architecture drift (rules configurable with [`archlens.yml`](docs/archlens-yml.md)), export Mermaid / Structurizr /
+> PlantUML / Markdown, and compare commits on the History page. Models are stored per commit (no repeat LLM calls),
+> and a GitHub push webhook keeps the map current.
 
 ![ArchLens containers view](docs/examples/ui-containers.png)
 > See [`docs/PLAN.md`](docs/PLAN.md) for the roadmap.
@@ -38,6 +39,10 @@ History: `GET /api/repos/<owner>/<repo>/history`, diff: `GET /api/repos/<owner>/
 
 Exports: `GET /api/analyses/<id>/export?format=mermaid|structurizr|plantuml|md` (Mermaid also takes
 `&view=context|containers:<system>|components:<container>`). See [`docs/examples/`](docs/examples/) for real output.
+
+Drift rules and the GitHub webhook: [`docs/archlens-yml.md`](docs/archlens-yml.md).
+
+![Drift panel](docs/examples/ui-drift.png)
 
 Other providers (Ollama, OpenAI-compatible, Anthropic API, any CLI): [`docs/llm-providers.md`](docs/llm-providers.md).
 

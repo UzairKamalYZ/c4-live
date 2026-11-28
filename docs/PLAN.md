@@ -28,6 +28,9 @@ the web adapter fans them out as SSE.
   steps, L1/L2/L3 tabs, container zoom, GitHub-linked elements, exports + copy Mermaid (screenshots in `docs/examples/`)
 - Phase 6 ✅ Postgres persistence (analyses + per-commit snapshots), SHA cache (head lookup first, no download/LLM on
   hit), previous model as LLM baseline for stable ids, history + diff API, visual diff UI, Redis per-IP rate limit
+- Phase 7 ✅ drift engine (domain independence incl. frameworks, module/package cycles, shared databases, adapters→ports,
+  user `forbidden`/`ignore` rules from `archlens.yml`), violations stored per commit and diffed, drift panel with
+  severity filter, forced re-analysis, HMAC-verified GitHub push webhook, AES-GCM token vault (`docs/archlens-yml.md`)
 
 ## Assumptions
 
