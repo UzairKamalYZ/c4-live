@@ -31,13 +31,19 @@ export default function HomePage() {
 
   return (
     <section className="mx-auto max-w-2xl pt-12">
-      <h1 className="text-3xl font-bold tracking-tight">Map any GitHub repo to C4</h1>
-      <p className="mt-2 text-slate-600">
+      <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
+        <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+        by KamTech Solutions · Brussels
+      </p>
+      <h1 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">
+        Map any GitHub repo to <span className="text-primary">C4</span>.
+      </h1>
+      <p className="mt-2 text-muted-foreground">
         Context, containers and components — generated from code evidence, checked for drift, tracked per commit.
       </p>
       <form onSubmit={onSubmit} className="mt-8 space-y-4" noValidate>
         <div>
-          <label htmlFor="repoUrl" className="block text-sm font-medium text-slate-700">
+          <label htmlFor="repoUrl" className="block text-sm font-medium text-surface-foreground">
             Repository URL
           </label>
           <div className="mt-1 flex gap-2">
@@ -47,14 +53,14 @@ export default function HomePage() {
               value={repoUrl}
               onChange={(e) => setRepoUrl(e.target.value)}
               placeholder="https://github.com/owner/repo"
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 focus:outline-none"
+              className="w-full rounded-md border border-input bg-card px-3 py-2 shadow-sm focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
               autoComplete="off"
               spellCheck={false}
             />
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-md bg-indigo-600 px-5 py-2 font-medium text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+              className="rounded-md bg-primary px-5 py-2 font-medium text-primary-foreground shadow-sm hover:bg-primary-hover disabled:opacity-60"
             >
               {submitting ? 'Starting…' : 'Analyze'}
             </button>
@@ -64,13 +70,13 @@ export default function HomePage() {
           <button
             type="button"
             onClick={() => setShowToken((v) => !v)}
-            className="text-sm text-indigo-600 hover:underline"
+            className="text-sm text-primary hover:underline"
           >
             {showToken ? 'Hide' : 'Private repo? Add a token'}
           </button>
           {showToken && (
             <div className="mt-2">
-              <label htmlFor="token" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="token" className="block text-sm font-medium text-surface-foreground">
                 GitHub token (read-only scope is enough; never stored in plain text)
               </label>
               <input
@@ -78,13 +84,13 @@ export default function HomePage() {
                 type="password"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none"
+                className="mt-1 w-full rounded-md border border-input bg-card px-3 py-2 shadow-sm focus:border-primary focus:outline-none"
                 autoComplete="off"
               />
             </div>
           )}
         </div>
-        <label className="flex items-center gap-2 text-sm text-slate-600">
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
           <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
           Re-analyse even if this commit was analysed before (new LLM call)
         </label>

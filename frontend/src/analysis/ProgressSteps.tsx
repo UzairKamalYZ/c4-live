@@ -2,8 +2,8 @@ import { formatDuration, STAGE_LABELS, type ProgressState, type StepStatus } fro
 
 const ICON: Record<StepStatus, string> = { pending: '○', running: '◌', done: '✓', failed: '✕' }
 const COLOR: Record<StepStatus, string> = {
-  pending: 'text-slate-400 border-slate-200',
-  running: 'text-indigo-600 border-indigo-300 bg-indigo-50',
+  pending: 'text-muted-foreground/70 border-border',
+  running: 'text-primary border-primary/40 bg-brand-soft',
   done: 'text-emerald-700 border-emerald-200 bg-emerald-50',
   failed: 'text-red-700 border-red-300 bg-red-50',
 }
@@ -29,12 +29,12 @@ export default function ProgressSteps({ progress }: { progress: ProgressState })
               </span>
               <span className="text-xs tabular-nums opacity-75">{formatDuration(step.durationMs)}</span>
             </div>
-            {step.summary && <p className="mt-1 text-xs text-slate-600">{step.summary}</p>}
+            {step.summary && <p className="mt-1 text-xs text-muted-foreground">{step.summary}</p>}
           </li>
         ))}
       </ol>
       {progress.outcome === 'running' && latest && (
-        <p className="text-sm text-slate-600" aria-live="polite">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
           {latest.message}
         </p>
       )}

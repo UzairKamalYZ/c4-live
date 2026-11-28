@@ -6,7 +6,12 @@ let initialized = false
 
 function init() {
   if (initialized) return
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'default' })
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    theme: 'default',
+    fontFamily: 'Manrope, system-ui, sans-serif',
+  })
   initialized = true
 }
 
@@ -87,21 +92,21 @@ export default function MermaidDiagram({ source, title, links }: Props) {
     )
   }
   return (
-    <figure className="rounded-lg border border-slate-200 bg-white">
-      <figcaption className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-sm text-slate-600">
+    <figure className="rounded-lg border border-border bg-card">
+      <figcaption className="flex items-center justify-between border-b border-border px-3 py-2 text-sm text-muted-foreground">
         <span>{title}</span>
         <span className="flex items-center gap-1" aria-label="Zoom">
-          <button type="button" className="rounded px-2 hover:bg-slate-100" onClick={() => setZoom((z) => Math.max(40, z - 20))} aria-label="Zoom out">
+          <button type="button" className="rounded px-2 hover:bg-muted" onClick={() => setZoom((z) => Math.max(40, z - 20))} aria-label="Zoom out">
             −
           </button>
           <span className="w-12 text-center tabular-nums">{zoom}%</span>
-          <button type="button" className="rounded px-2 hover:bg-slate-100" onClick={() => setZoom((z) => Math.min(250, z + 20))} aria-label="Zoom in">
+          <button type="button" className="rounded px-2 hover:bg-muted" onClick={() => setZoom((z) => Math.min(250, z + 20))} aria-label="Zoom in">
             +
           </button>
         </span>
       </figcaption>
       {svg === null ? (
-        <p className="p-6 text-sm text-slate-500">Rendering diagram…</p>
+        <p className="p-6 text-sm text-muted-foreground">Rendering diagram…</p>
       ) : (
         <div className="diagram overflow-auto p-3" style={{ maxHeight: '75vh' }}>
           <div

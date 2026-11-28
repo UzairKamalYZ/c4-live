@@ -20,7 +20,7 @@ export default function ExportBar({ analysisId, view }: { analysisId: string; vi
     setTimeout(() => setCopied('idle'), 2000)
   }
 
-  const btn = 'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50'
+  const btn = 'rounded-md border border-input bg-card px-3 py-1.5 text-sm text-surface-foreground hover:bg-muted'
   return (
     <div className="flex flex-wrap items-center gap-2" aria-label="Export">
       <button type="button" onClick={copy} className={btn}>

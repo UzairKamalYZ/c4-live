@@ -59,7 +59,7 @@ export default function ArchitectureView({ analysis }: { analysis: AnalysisSumma
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="C4 level" className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+        <div role="tablist" aria-label="C4 level" className="inline-flex rounded-lg border border-border bg-card p-1">
           {LEVELS.map((l) => {
             const available = views.some((v) => v.kind === l.kind)
             return (
@@ -70,7 +70,7 @@ export default function ArchitectureView({ analysis }: { analysis: AnalysisSumma
                 disabled={!available}
                 onClick={() => setLevel(l.level)}
                 className={`rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-40 ${
-                  level === l.level ? 'bg-indigo-600 text-white' : 'text-slate-700 hover:bg-slate-100'
+                  level === l.level ? 'bg-primary text-primary-foreground' : 'text-surface-foreground hover:bg-muted'
                 }`}
               >
                 {l.label}
@@ -89,7 +89,7 @@ export default function ArchitectureView({ analysis }: { analysis: AnalysisSumma
               onClick={() => setSelected((s) => ({ ...s, [level]: v.key }))}
               aria-pressed={v.key === view?.key}
               className={`rounded-full border px-3 py-1 text-sm ${
-                v.key === view?.key ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-300 text-slate-600 hover:bg-slate-50'
+                v.key === view?.key ? 'border-primary bg-brand-soft text-accent-foreground' : 'border-input text-muted-foreground hover:bg-muted'
               }`}
             >
               {v.title.replace(/^(Containers|Components): /, '')}
@@ -101,12 +101,12 @@ export default function ArchitectureView({ analysis }: { analysis: AnalysisSumma
       {view?.mermaid ? (
         <MermaidDiagram source={view.mermaid} title={view.title} links={links} />
       ) : (
-        <p className="text-sm text-slate-500">No diagram for this level.</p>
+        <p className="text-sm text-muted-foreground">No diagram for this level.</p>
       )}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+          <thead className="bg-surface text-xs uppercase text-muted-foreground">
             <tr>
               <th className="px-3 py-2">Element</th>
               <th className="px-3 py-2">Type</th>
@@ -118,11 +118,11 @@ export default function ArchitectureView({ analysis }: { analysis: AnalysisSumma
           </thead>
           <tbody>
             {elements.map((n) => (
-              <tr key={n.id} className="border-t border-slate-100 align-top">
+              <tr key={n.id} className="border-t border-border align-top">
                 <td className="px-3 py-2 font-medium">{n.name}</td>
-                <td className="px-3 py-2 text-slate-600">{n.type}</td>
-                <td className="px-3 py-2 text-slate-600">{n.tech}</td>
-                <td className="px-3 py-2 text-slate-600">{n.description}</td>
+                <td className="px-3 py-2 text-muted-foreground">{n.type}</td>
+                <td className="px-3 py-2 text-muted-foreground">{n.tech}</td>
+                <td className="px-3 py-2 text-muted-foreground">{n.description}</td>
                 <td className="px-3 py-2">
                   <ul>
                     {n.paths.map((p) => {
@@ -130,7 +130,7 @@ export default function ArchitectureView({ analysis }: { analysis: AnalysisSumma
                       return (
                         <li key={p} className="font-mono text-xs" title={p}>
                           {href ? (
-                            <a href={href} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">
+                            <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                               {shortPath(p)}
                             </a>
                           ) : (
@@ -143,7 +143,7 @@ export default function ArchitectureView({ analysis }: { analysis: AnalysisSumma
                 </td>
                 <td className="px-3 py-2 text-right">
                   {level === 'L2' && zoomable.has(n.id) && (
-                    <button onClick={() => zoomInto(n.id)} className="whitespace-nowrap text-sm text-indigo-600 hover:underline">
+                    <button onClick={() => zoomInto(n.id)} className="whitespace-nowrap text-sm text-primary hover:underline">
                       Zoom in →
                     </button>
                   )}

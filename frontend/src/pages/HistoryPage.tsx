@@ -62,7 +62,7 @@ export default function HistoryPage() {
   }
 
   if (error && !history) return <p role="alert" className="text-red-700">{error}</p>
-  if (!history) return <p className="text-slate-500">Loading…</p>
+  if (!history) return <p className="text-muted-foreground">Loading…</p>
 
   const view = diff?.views.find((v) => v.key === viewKey)
   const s = diff?.diff.summary
@@ -72,30 +72,30 @@ export default function HistoryPage() {
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold">{owner}/{repo} · history</h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             {history.length} analysed commit{history.length === 1 ? '' : 's'} · models are cached per commit
           </p>
         </div>
-        <button onClick={reanalyze} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+        <button onClick={reanalyze} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
           Analyze latest commit
         </button>
       </header>
       {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       {history.length === 0 ? (
-        <p className="text-slate-600">This repository has not been analysed yet.</p>
+        <p className="text-muted-foreground">This repository has not been analysed yet.</p>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
           <ol aria-label="Commits" className="space-y-2">
             {history.map((h) => (
               <li key={h.commitSha} data-testid={`commit-${short(h.commitSha)}`}
-                className={`rounded-lg border bg-white p-3 text-sm ${h.commitSha === to ? 'border-indigo-400' : h.commitSha === from ? 'border-slate-400' : 'border-slate-200'}`}>
+                className={`rounded-lg border bg-card p-3 text-sm ${h.commitSha === to ? 'border-primary' : h.commitSha === from ? 'border-muted-foreground' : 'border-border'}`}>
                 <div className="flex items-center justify-between">
                   <a href={`https://github.com/${owner}/${repo}/tree/${h.commitSha}`} target="_blank" rel="noopener noreferrer"
-                    className="font-mono text-indigo-700 hover:underline">{short(h.commitSha)}</a>
-                  <span className="text-xs text-slate-500">{when(h.createdAt)}</span>
+                    className="font-mono text-accent-foreground hover:underline">{short(h.commitSha)}</a>
+                  <span className="text-xs text-muted-foreground">{when(h.createdAt)}</span>
                 </div>
-                <p className="mt-1 text-slate-600">
+                <p className="mt-1 text-muted-foreground">
                   {h.elements} elements · {h.relationships} relationships
                   {h.violations > 0 && <> · <span className="text-red-700">{h.violations} violations</span></>}
                 </p>
@@ -109,7 +109,7 @@ export default function HistoryPage() {
                     to
                   </label>
                   {h.analysisId && (
-                    <Link to={`/analyses/${h.analysisId}`} className="ml-auto text-indigo-600 hover:underline">Open model →</Link>
+                    <Link to={`/analyses/${h.analysisId}`} className="ml-auto text-primary hover:underline">Open model →</Link>
                   )}
                 </div>
               </li>
@@ -118,25 +118,25 @@ export default function HistoryPage() {
 
           <section className="min-w-0 space-y-4" aria-label="Diff">
             {history.length < 2 && (
-              <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
+              <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
                 Only one commit has been analysed. Analyse again after new commits land to see how the architecture changes.
               </p>
             )}
-            {from && to && from === to && history.length > 1 && <p className="text-sm text-slate-600">Pick two different commits.</p>}
+            {from && to && from === to && history.length > 1 && <p className="text-sm text-muted-foreground">Pick two different commits.</p>}
             {diff && s && (
               <>
                 <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="diff-summary">
-                  <span className="text-slate-600">
+                  <span className="text-muted-foreground">
                     <span className="font-mono">{short(diff.diff.fromSha)}</span> → <span className="font-mono">{short(diff.diff.toSha)}</span>:
                   </span>
                   <span className={`rounded-full px-2 py-0.5 ${BADGE.ADDED}`}>+{s.addedNodes} elements</span>
                   <span className={`rounded-full px-2 py-0.5 ${BADGE.REMOVED}`}>−{s.removedNodes} elements</span>
                   <span className={`rounded-full px-2 py-0.5 ${BADGE.CHANGED}`}>~{s.changedNodes} changed</span>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                  <span className="rounded-full bg-surface px-2 py-0.5 text-surface-foreground">
                     relationships +{s.addedEdges} / −{s.removedEdges}
                   </span>
                   {(s.newViolations > 0 || s.resolvedViolations > 0) && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                    <span className="rounded-full bg-surface px-2 py-0.5 text-surface-foreground">
                       violations +{s.newViolations} / resolved {s.resolvedViolations}
                     </span>
                   )}
@@ -145,12 +145,12 @@ export default function HistoryPage() {
                 <div role="tablist" aria-label="Diff view" className="flex flex-wrap gap-2">
                   {diff.views.map((v) => (
                     <button key={v.key} role="tab" aria-selected={v.key === viewKey} onClick={() => setViewKey(v.key)}
-                      className={`rounded-md border px-3 py-1 text-sm ${v.key === viewKey ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                      className={`rounded-md border px-3 py-1 text-sm ${v.key === viewKey ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-card text-surface-foreground hover:bg-muted'}`}>
                       {KIND_LABEL[v.kind]} · {v.title.replace(/^(System Context|Containers|Components): /, '')}
                     </button>
                   ))}
                 </div>
-                <p className="flex gap-4 text-xs text-slate-600" aria-label="Legend">
+                <p className="flex gap-4 text-xs text-muted-foreground" aria-label="Legend">
                   <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-green-600 align-middle" />added</span>
                   <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-red-600 align-middle" />removed</span>
                   <span><span className="mr-1 inline-block h-3 w-3 rounded-sm bg-amber-600 align-middle" />changed</span>
@@ -158,23 +158,23 @@ export default function HistoryPage() {
                 {view?.mermaid && <MermaidDiagram source={view.mermaid} title={view.title} />}
 
                 {s && Object.values(s).every((n) => n === 0) && (
-                  <p className="text-sm text-slate-600">No architectural changes between these commits.</p>
+                  <p className="text-sm text-muted-foreground">No architectural changes between these commits.</p>
                 )}
                 {diff.diff.nodes.length > 0 && (
                   <section>
-                    <h2 className="mb-2 text-sm font-semibold text-slate-700">Elements</h2>
+                    <h2 className="mb-2 text-sm font-semibold text-surface-foreground">Elements</h2>
                     <ul className="space-y-1 text-sm">
                       {diff.diff.nodes.map((n) => (
                         <li key={`${n.type}-${n.id}`} className="flex flex-wrap items-baseline gap-2">
                           <span className={`w-5 rounded text-center font-mono ${BADGE[n.type]}`}>{SYMBOL[n.type]}</span>
                           <span className="font-medium">{n.name}</span>
-                          <span className="text-slate-500">{n.nodeType} · {n.level}</span>
+                          <span className="text-muted-foreground">{n.nodeType} · {n.level}</span>
                           {n.type === 'CHANGED' && (
-                            <span className="text-slate-600">
+                            <span className="text-muted-foreground">
                               {n.changedFields.map((f) => `${f}: ${String(n.before?.[f as keyof typeof n.before] ?? '–')} → ${String(n.after?.[f as keyof typeof n.after] ?? '–')}`).join('; ')}
                             </span>
                           )}
-                          {n.previousId && <span className="text-xs text-slate-500">(id was {n.previousId})</span>}
+                          {n.previousId && <span className="text-xs text-muted-foreground">(id was {n.previousId})</span>}
                         </li>
                       ))}
                     </ul>
@@ -182,14 +182,14 @@ export default function HistoryPage() {
                 )}
                 {diff.diff.edges.length > 0 && (
                   <section>
-                    <h2 className="mb-2 text-sm font-semibold text-slate-700">Relationships</h2>
+                    <h2 className="mb-2 text-sm font-semibold text-surface-foreground">Relationships</h2>
                     <ul className="space-y-1 text-sm">
                       {diff.diff.edges.map((e) => (
                         <li key={`${e.type}-${e.from}-${e.to}-${e.kind}`} className="flex flex-wrap items-baseline gap-2">
                           <span className={`w-5 rounded text-center font-mono ${BADGE[e.type]}`}>{SYMBOL[e.type]}</span>
                           <span className="font-mono text-xs">{e.from} → {e.to}</span>
-                          <span className="text-slate-500">{e.kind}</span>
-                          <span className="text-slate-600">{e.label}</span>
+                          <span className="text-muted-foreground">{e.kind}</span>
+                          <span className="text-muted-foreground">{e.label}</span>
                         </li>
                       ))}
                     </ul>

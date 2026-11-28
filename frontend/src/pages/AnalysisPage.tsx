@@ -35,7 +35,7 @@ export default function AnalysisPage() {
   }, [progress.outcome, analysis?.status, id])
 
   if (error && !analysis) return <p role="alert" className="text-red-700">{error}</p>
-  if (!analysis) return <p className="text-slate-500">Loading…</p>
+  if (!analysis) return <p className="text-muted-foreground">Loading…</p>
 
   const done = analysis.status === 'COMPLETED' && analysis.graph
   const sha = analysis.commitSha ?? analysis.graph?.commitSha
@@ -50,7 +50,7 @@ export default function AnalysisPage() {
             </a>
           </h1>
           {sha && (
-            <p className="font-mono text-xs text-slate-500">
+            <p className="font-mono text-xs text-muted-foreground">
               commit{' '}
               <a
                 href={`https://github.com/${analysis.repo}/tree/${sha}`}
@@ -64,10 +64,10 @@ export default function AnalysisPage() {
           )}
         </div>
         <nav className="flex gap-4 text-sm">
-          <Link to={`/repos/${analysis.repo}/history`} className="text-indigo-600 hover:underline">
+          <Link to={`/repos/${analysis.repo}/history`} className="text-primary hover:underline">
             History &amp; diff
           </Link>
-          <Link to="/" className="text-indigo-600 hover:underline">
+          <Link to="/" className="text-primary hover:underline">
             ← Analyze another repo
           </Link>
         </nav>
@@ -78,7 +78,7 @@ export default function AnalysisPage() {
       {done && (
         <>
           {analysis.generation && (
-            <p className="text-sm text-slate-600" data-testid="generation">
+            <p className="text-sm text-muted-foreground" data-testid="generation">
               Modelled by <strong>{analysis.generation.provider}</strong> ({analysis.generation.model}) in{' '}
               {analysis.generation.attempts} attempt{analysis.generation.attempts > 1 ? 's' : ''} · ~
               {analysis.generation.inputTokens.toLocaleString()} input / {analysis.generation.outputTokens.toLocaleString()}{' '}
@@ -103,7 +103,7 @@ export default function AnalysisPage() {
             </section>
           )}
           {analysis.analysisWarnings.length > 0 && (
-            <details className="text-sm text-slate-600">
+            <details className="text-sm text-muted-foreground">
               <summary>{analysis.analysisWarnings.length} static-analysis warning(s)</summary>
               <ul className="mt-2 list-disc pl-5">
                 {analysis.analysisWarnings.map((w) => (
