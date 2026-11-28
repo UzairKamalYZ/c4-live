@@ -1,0 +1,467 @@
+{
+  "repo" : "acme/shop",
+  "commitSha" : "0123456789abcdef0123456789abcdef01234567",
+  "defaultBranch" : "main",
+  "tree" : {
+    "totalFiles" : 28,
+    "fetchedFiles" : 25,
+    "skippedFiles" : 0,
+    "truncated" : false
+  },
+  "languages" : [ {
+    "language" : "Java",
+    "files" : 13,
+    "bytes" : 6339
+  }, {
+    "language" : "HCL",
+    "files" : 1,
+    "bytes" : 187
+  }, {
+    "language" : "TypeScript",
+    "files" : 1,
+    "bytes" : 119
+  } ],
+  "frameworks" : [ {
+    "name" : "React",
+    "version" : "^18.3.1",
+    "modules" : [ "frontend" ],
+    "evidence" : [ "frontend/package.json" ]
+  }, {
+    "name" : "Spring Boot",
+    "version" : "3.3.4",
+    "modules" : [ ".", "inventory-service", "order-service" ],
+    "evidence" : [ "inventory-service/pom.xml", "order-service/pom.xml", "pom.xml" ]
+  }, {
+    "name" : "Spring Cloud OpenFeign",
+    "version" : "4.1.3",
+    "modules" : [ "order-service" ],
+    "evidence" : [ "order-service/pom.xml" ]
+  }, {
+    "name" : "Spring Data JPA",
+    "version" : null,
+    "modules" : [ "order-service" ],
+    "evidence" : [ "order-service/pom.xml" ]
+  }, {
+    "name" : "Spring Data Redis",
+    "version" : null,
+    "modules" : [ "inventory-service" ],
+    "evidence" : [ "inventory-service/pom.xml" ]
+  }, {
+    "name" : "Spring JDBC",
+    "version" : null,
+    "modules" : [ "inventory-service" ],
+    "evidence" : [ "inventory-service/pom.xml" ]
+  }, {
+    "name" : "Spring Kafka",
+    "version" : null,
+    "modules" : [ "inventory-service", "order-service" ],
+    "evidence" : [ "inventory-service/pom.xml", "order-service/pom.xml" ]
+  }, {
+    "name" : "Spring MVC",
+    "version" : null,
+    "modules" : [ "inventory-service", "order-service" ],
+    "evidence" : [ "inventory-service/pom.xml", "order-service/pom.xml" ]
+  } ],
+  "modules" : [ {
+    "id" : ".",
+    "name" : "shop-parent",
+    "buildTool" : "MAVEN",
+    "packaging" : "pom",
+    "submodules" : [ "order-service", "inventory-service" ],
+    "dependencies" : [ {
+      "coordinate" : "org.springframework.boot:spring-boot-starter-parent",
+      "version" : "3.3.4"
+    } ],
+    "evidence" : [ "pom.xml" ]
+  }, {
+    "id" : "frontend",
+    "name" : "shop-web",
+    "buildTool" : "NPM",
+    "packaging" : "private",
+    "submodules" : [ ],
+    "dependencies" : [ {
+      "coordinate" : "react",
+      "version" : "^18.3.1"
+    }, {
+      "coordinate" : "react-dom",
+      "version" : "^18.3.1"
+    }, {
+      "coordinate" : "vite",
+      "version" : "^5.4.0"
+    }, {
+      "coordinate" : "typescript",
+      "version" : "^5.5.0"
+    } ],
+    "evidence" : [ "frontend/package.json" ]
+  }, {
+    "id" : "inventory-service",
+    "name" : "inventory-service",
+    "buildTool" : "MAVEN",
+    "packaging" : "jar",
+    "submodules" : [ ],
+    "dependencies" : [ {
+      "coordinate" : "org.springframework.boot:spring-boot-starter-web",
+      "version" : null
+    }, {
+      "coordinate" : "org.springframework.boot:spring-boot-starter-jdbc",
+      "version" : null
+    }, {
+      "coordinate" : "org.springframework.kafka:spring-kafka",
+      "version" : null
+    }, {
+      "coordinate" : "org.springframework.boot:spring-boot-starter-data-redis",
+      "version" : null
+    } ],
+    "evidence" : [ "inventory-service/pom.xml" ]
+  }, {
+    "id" : "order-service",
+    "name" : "order-service",
+    "buildTool" : "MAVEN",
+    "packaging" : "jar",
+    "submodules" : [ ],
+    "dependencies" : [ {
+      "coordinate" : "org.springframework.boot:spring-boot-starter-web",
+      "version" : null
+    }, {
+      "coordinate" : "org.springframework.boot:spring-boot-starter-data-jpa",
+      "version" : null
+    }, {
+      "coordinate" : "org.springframework.kafka:spring-kafka",
+      "version" : null
+    }, {
+      "coordinate" : "org.springframework.cloud:spring-cloud-starter-openfeign",
+      "version" : "4.1.3"
+    }, {
+      "coordinate" : "org.postgresql:postgresql",
+      "version" : null
+    } ],
+    "evidence" : [ "order-service/pom.xml" ]
+  } ],
+  "components" : [ {
+    "name" : "InventoryApplication",
+    "fqcn" : "com.acme.inventory.InventoryApplication",
+    "stereotype" : "APPLICATION",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/InventoryApplication.java" ]
+  }, {
+    "name" : "OrderEventsListener",
+    "fqcn" : "com.acme.inventory.OrderEventsListener",
+    "stereotype" : "COMPONENT",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java" ]
+  }, {
+    "name" : "OrderEventsListener",
+    "fqcn" : "com.acme.inventory.OrderEventsListener",
+    "stereotype" : "LISTENER",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java" ]
+  }, {
+    "name" : "StockController",
+    "fqcn" : "com.acme.inventory.StockController",
+    "stereotype" : "CONTROLLER",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/StockController.java" ]
+  }, {
+    "name" : "StockRepository",
+    "fqcn" : "com.acme.inventory.StockRepository",
+    "stereotype" : "REPOSITORY",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/StockRepository.java" ]
+  }, {
+    "name" : "OrderApplication",
+    "fqcn" : "com.acme.order.OrderApplication",
+    "stereotype" : "APPLICATION",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/OrderApplication.java" ]
+  }, {
+    "name" : "OrderController",
+    "fqcn" : "com.acme.order.api.OrderController",
+    "stereotype" : "CONTROLLER",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/api/OrderController.java" ]
+  }, {
+    "name" : "Order",
+    "fqcn" : "com.acme.order.domain.Order",
+    "stereotype" : "ENTITY",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/domain/Order.java" ]
+  }, {
+    "name" : "OrderService",
+    "fqcn" : "com.acme.order.domain.OrderService",
+    "stereotype" : "SERVICE",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/domain/OrderService.java" ]
+  }, {
+    "name" : "InventoryClient",
+    "fqcn" : "com.acme.order.infrastructure.InventoryClient",
+    "stereotype" : "CLIENT",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java" ]
+  }, {
+    "name" : "OrderEventsPublisher",
+    "fqcn" : "com.acme.order.infrastructure.OrderEventsPublisher",
+    "stereotype" : "COMPONENT",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java" ]
+  }, {
+    "name" : "OrderJpaRepository",
+    "fqcn" : "com.acme.order.infrastructure.OrderJpaRepository",
+    "stereotype" : "REPOSITORY",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderJpaRepository.java" ]
+  }, {
+    "name" : "ShippingGateway",
+    "fqcn" : "com.acme.order.infrastructure.ShippingGateway",
+    "stereotype" : "COMPONENT",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java" ]
+  } ],
+  "endpoints" : [ {
+    "method" : "GET",
+    "path" : "/api/orders",
+    "handler" : "OrderController#list",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/api/OrderController.java" ]
+  }, {
+    "method" : "POST",
+    "path" : "/api/orders",
+    "handler" : "OrderController#place",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/api/OrderController.java" ]
+  }, {
+    "method" : "GET",
+    "path" : "/api/orders/{id}",
+    "handler" : "OrderController#get",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/api/OrderController.java" ]
+  }, {
+    "method" : "PUT",
+    "path" : "/api/orders/{id}/cancel",
+    "handler" : "OrderController#cancel",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/api/OrderController.java" ]
+  }, {
+    "method" : "POST",
+    "path" : "/api/stock/reserve",
+    "handler" : "StockController#reserve",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/StockController.java" ]
+  } ],
+  "outboundCalls" : [ {
+    "kind" : "REST_CLIENT",
+    "target" : "https://api.shipping.example.com/v2",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java" ]
+  }, {
+    "kind" : "FEIGN",
+    "target" : "inventory (${inventory.url})",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java" ]
+  }, {
+    "kind" : "CONFIGURED_URL",
+    "target" : "inventory.url=http://inventory-service:8081",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/resources/application.yml" ]
+  }, {
+    "kind" : "CONFIGURED_URL",
+    "target" : "payments.base-url=https://payments.example.com/api",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/resources/application.yml" ]
+  } ],
+  "messaging" : [ {
+    "technology" : "KAFKA",
+    "destination" : "kafka",
+    "direction" : "BROKER",
+    "module" : ".",
+    "evidence" : [ "docker-compose.yml" ]
+  }, {
+    "technology" : "KAFKA",
+    "destination" : "kafka:9092",
+    "direction" : "BROKER",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/resources/application.properties" ]
+  }, {
+    "technology" : "KAFKA",
+    "destination" : "kafka:9092",
+    "direction" : "BROKER",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/resources/application.yml" ]
+  }, {
+    "technology" : "KAFKA",
+    "destination" : "order-cancellations",
+    "direction" : "CONSUME",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java" ]
+  }, {
+    "technology" : "KAFKA",
+    "destination" : "order-events",
+    "direction" : "CONSUME",
+    "module" : "inventory-service",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java" ]
+  }, {
+    "technology" : "KAFKA",
+    "destination" : "order-events",
+    "direction" : "PRODUCE",
+    "module" : "order-service",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java" ]
+  } ],
+  "dataStores" : [ {
+    "technology" : "postgresql",
+    "host" : "orders-db",
+    "database" : "orders",
+    "modules" : [ "inventory-service", "order-service" ],
+    "evidence" : [ "docker-compose.yml", "inventory-service/src/main/resources/application.properties", "order-service/src/main/resources/application.yml" ]
+  }, {
+    "technology" : "redis",
+    "host" : "cache",
+    "database" : null,
+    "modules" : [ "inventory-service" ],
+    "evidence" : [ "docker-compose.yml", "inventory-service/src/main/resources/application.properties" ]
+  } ],
+  "deployables" : [ {
+    "name" : "cache",
+    "kind" : "COMPOSE_SERVICE",
+    "image" : "redis:7",
+    "module" : ".",
+    "ports" : [ ],
+    "dependsOn" : [ ],
+    "evidence" : [ "docker-compose.yml" ]
+  }, {
+    "name" : "inventory-service",
+    "kind" : "COMPOSE_SERVICE",
+    "image" : "build:inventory-service",
+    "module" : "inventory-service",
+    "ports" : [ "8081:8081" ],
+    "dependsOn" : [ "orders-db", "kafka" ],
+    "evidence" : [ "docker-compose.yml" ]
+  }, {
+    "name" : "kafka",
+    "kind" : "COMPOSE_SERVICE",
+    "image" : "bitnami/kafka:3.7",
+    "module" : ".",
+    "ports" : [ ],
+    "dependsOn" : [ ],
+    "evidence" : [ "docker-compose.yml" ]
+  }, {
+    "name" : "order-service",
+    "kind" : "COMPOSE_SERVICE",
+    "image" : "build:order-service",
+    "module" : "order-service",
+    "ports" : [ "8080:8080" ],
+    "dependsOn" : [ "orders-db", "kafka", "inventory-service" ],
+    "evidence" : [ "docker-compose.yml" ]
+  }, {
+    "name" : "orders-db",
+    "kind" : "COMPOSE_SERVICE",
+    "image" : "postgres:16-alpine",
+    "module" : ".",
+    "ports" : [ ],
+    "dependsOn" : [ ],
+    "evidence" : [ "docker-compose.yml" ]
+  }, {
+    "name" : "web",
+    "kind" : "COMPOSE_SERVICE",
+    "image" : "build:frontend",
+    "module" : "frontend",
+    "ports" : [ "3000:80" ],
+    "dependsOn" : [ ],
+    "evidence" : [ "docker-compose.yml" ]
+  }, {
+    "name" : "inventory-service",
+    "kind" : "DOCKERFILE",
+    "image" : "eclipse-temurin:21-jre",
+    "module" : "inventory-service",
+    "ports" : [ "8081" ],
+    "dependsOn" : [ ],
+    "evidence" : [ "inventory-service/Dockerfile" ]
+  }, {
+    "name" : "order-service",
+    "kind" : "DOCKERFILE",
+    "image" : "eclipse-temurin:21-jre",
+    "module" : "order-service",
+    "ports" : [ "8080" ],
+    "dependsOn" : [ ],
+    "evidence" : [ "order-service/Dockerfile" ]
+  }, {
+    "name" : "order-service",
+    "kind" : "K8S_SERVICE",
+    "image" : null,
+    "module" : ".",
+    "ports" : [ "80" ],
+    "dependsOn" : [ "order-service" ],
+    "evidence" : [ "k8s/order-service.yaml" ]
+  }, {
+    "name" : "order-service",
+    "kind" : "K8S_WORKLOAD",
+    "image" : "ghcr.io/acme/order-service:1.0.0",
+    "module" : ".",
+    "ports" : [ "8080" ],
+    "dependsOn" : [ ],
+    "evidence" : [ "k8s/order-service.yaml" ]
+  } ],
+  "apiSpecs" : [ {
+    "title" : "Order API",
+    "version" : "1.0.0",
+    "specVersion" : "3.0.3",
+    "operations" : [ "GET /api/orders", "POST /api/orders", "GET /api/orders/{id}" ],
+    "module" : ".",
+    "evidence" : [ "openapi/order-api.yaml" ]
+  } ],
+  "infrastructure" : [ {
+    "tool" : "TERRAFORM",
+    "type" : "aws_db_instance",
+    "name" : "orders",
+    "evidence" : [ "infra/main.tf" ]
+  }, {
+    "tool" : "TERRAFORM",
+    "type" : "aws_msk_cluster",
+    "name" : "events",
+    "evidence" : [ "infra/main.tf" ]
+  }, {
+    "tool" : "TERRAFORM",
+    "type" : "module",
+    "name" : "network",
+    "evidence" : [ "infra/main.tf" ]
+  } ],
+  "importGraph" : {
+    "packages" : [ {
+      "name" : "com.acme.inventory",
+      "module" : "inventory-service",
+      "files" : 4
+    }, {
+      "name" : "com.acme.order",
+      "module" : "order-service",
+      "files" : 1
+    }, {
+      "name" : "com.acme.order.api",
+      "module" : "order-service",
+      "files" : 1
+    }, {
+      "name" : "com.acme.order.domain",
+      "module" : "order-service",
+      "files" : 2
+    }, {
+      "name" : "com.acme.order.infrastructure",
+      "module" : "order-service",
+      "files" : 4
+    } ],
+    "packageEdges" : [ {
+      "from" : "com.acme.order.api",
+      "to" : "com.acme.order.domain",
+      "weight" : 1,
+      "evidence" : [ "order-service/src/main/java/com/acme/order/api/OrderController.java" ]
+    }, {
+      "from" : "com.acme.order.domain",
+      "to" : "com.acme.order.infrastructure",
+      "weight" : 1,
+      "evidence" : [ "order-service/src/main/java/com/acme/order/domain/OrderService.java" ]
+    }, {
+      "from" : "com.acme.order.infrastructure",
+      "to" : "com.acme.order.domain",
+      "weight" : 2,
+      "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java", "order-service/src/main/java/com/acme/order/infrastructure/OrderJpaRepository.java" ]
+    } ],
+    "moduleEdges" : [ ]
+  },
+  "warnings" : [ ]
+}

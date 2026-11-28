@@ -16,6 +16,10 @@ Pipeline orchestration (`AnalysisPipeline` application service) emits stage even
 (`ingest → analyze → llm → validate → compile`) through an `AnalysisEventPublisherPort`,
 the web adapter fans them out as SSE.
 
+## Status
+- Phase 1 ✅ skeleton
+- Phase 2 ✅ ingest + static analysis → FactSheet (example: `docs/examples/shop-factsheet.json`)
+
 ## Assumptions
 
 1. **Single Maven module** (`backend/`) with package-level hexagonal boundaries enforced by
@@ -36,5 +40,7 @@ the web adapter fans them out as SSE.
 10. **Frontend** served by nginx in Docker; dev uses Vite proxy to `localhost:8080`. Tailwind v4.
 11. **Testcontainers** tests run whenever Docker is available (`@Testcontainers(disabledWithoutDocker = true)`) —
     always in CI.
-12. **AWS**: Dockerfiles are ECS/Fargate-ready (non-root, `PORT` env, health checks, JVM container
+12. **Static analysis is syntax-only** (JavaParser without symbol solving), so it works on partial trees
+    and never needs to build the target repo. Only Java sources get an import graph in v1.
+13. **AWS**: Dockerfiles are ECS/Fargate-ready (non-root, `PORT` env, health checks, JVM container
     flags). No Terraform/CDK for our own infra in scope.

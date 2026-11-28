@@ -1,0 +1,13 @@
+openapi: 3.0.3
+info:
+  title: Order API
+  version: 1.0.0
+paths:
+  /api/orders:
+    get:
+      summary: List orders
+    post:
+      summary: Place order
+  /api/orders/{id}:
+    get:
+      summary: Get order

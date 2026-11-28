@@ -19,14 +19,20 @@ docker-compose.yml   postgres, redis, backend, frontend
 io.archlens
 ├── domain/                 Pure Java: aggregates, value objects, domain services. No frameworks.
 │   ├── analysis/           Analysis aggregate, lifecycle QUEUED → RUNNING(stages) → COMPLETED|FAILED
-│   └── repo/               RepoCoordinates (github.com only), AccessToken (masked)
+│   ├── repo/               RepoCoordinates (github.com only), AccessToken (masked)
+│   ├── source/             SourceSnapshot (tree + fetched files), FileSelector (what to fetch), IngestLimits
+│   └── facts/              FactSheet model, FactCollector (evidence-checked builder), ModuleResolver,
+│                           FrameworkCatalog, LanguageDetector
 ├── application/            Use cases. No frameworks.
 │   ├── port/in/            Inbound ports (interfaces) — what controllers call
 │   ├── port/out/           Outbound ports (interfaces) — LlmPort, SourceRepositoryPort, AnalysisRepositoryPort…
 │   └── service/            Use-case implementations (plain classes)
 ├── adapter/
 │   ├── in/web/             REST/SSE controllers, DTOs, exception mapping. Translation only.
-│   └── out/<tech>/         persistence, github, llm, compiler, cache — implement outbound ports
+│   └── out/<tech>/         persistence, github, analysis, llm, compiler, cache — implement outbound ports
+│       ├── github/         GitHubSourceRepository (REST: repo → commit → tree → contents)
+│       └── analysis/       FactExtractor impls: Maven, Gradle, npm, Go, Java (JavaParser), Spring config,
+│                           Dockerfile/compose, Kubernetes/Helm, OpenAPI, Terraform/CDK
 └── config/                 Composition root: the only place that wires adapters to services
 ```
 
@@ -44,6 +50,15 @@ Rules (each is an ArchUnit test — the build fails if broken):
 - Compilers (Mermaid, Structurizr, PlantUML, Markdown) and the drift engine are deterministic code.
 - Same (repo, commitSha) ⇒ cached model, no LLM call.
 - The LLM is behind `LlmPort`; tests use a fake adapter, never the real API.
+
+## Static analysis conventions
+- A new analyzer = a `FactExtractor` in `adapter.out.analysis`, registered in `DefaultExtractors`.
+- Extractors write only through `FactCollector`; it rejects facts whose evidence paths are not in the tree.
+- Never throw for a bad file: `collector.warn(...)` and continue (the service also isolates crashes).
+- Never put secrets in facts: skip secret-looking keys, strip URL user-info (`ConnectionStrings`).
+- Parse untrusted input safely: `Yamls.newYaml()` (SafeConstructor + limits), XXE-safe XML (`MavenExtractor.parseXml`).
+- Output must be deterministic (sorted); `SampleRepoFactSheetTest.deterministic` guards this.
+- Fixture repos live in `backend/src/test/resources/sample-repos/`; `FakeGitHubServer` serves them over HTTP.
 
 ## Security conventions
 - User GitHub tokens: wrap in `AccessToken` immediately; never log, never put in exceptions; persist only AES-GCM encrypted.

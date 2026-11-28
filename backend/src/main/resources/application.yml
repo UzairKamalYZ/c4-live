@@ -50,6 +50,10 @@ archlens:
     default-token: ${ARCHLENS_GITHUB_TOKEN:}
     max-file-bytes: ${ARCHLENS_MAX_FILE_BYTES:200000}
     max-files: ${ARCHLENS_MAX_FILES:400}
+    max-total-bytes: ${ARCHLENS_MAX_TOTAL_BYTES:8000000}
+    max-tree-requests: ${ARCHLENS_MAX_TREE_REQUESTS:50}
+    concurrency: ${ARCHLENS_GITHUB_CONCURRENCY:8}
+    request-timeout: ${ARCHLENS_GITHUB_TIMEOUT:20s}
   llm:
     provider: ${ARCHLENS_LLM_PROVIDER:anthropic}
     api-key: ${ANTHROPIC_API_KEY:}

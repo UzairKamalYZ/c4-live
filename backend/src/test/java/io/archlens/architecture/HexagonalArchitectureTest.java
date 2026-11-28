@@ -31,6 +31,7 @@ class HexagonalArchitectureTest {
             .adapter("web", "io.archlens.adapter.in.web..")
             .adapter("persistence", "io.archlens.adapter.out.persistence..")
             .adapter("github", "io.archlens.adapter.out.github..")
+            .adapter("analysis", "io.archlens.adapter.out.analysis..")
             .adapter("llm", "io.archlens.adapter.out.llm..")
             .adapter("compiler", "io.archlens.adapter.out.compiler..")
             .adapter("cache", "io.archlens.adapter.out.cache..")
