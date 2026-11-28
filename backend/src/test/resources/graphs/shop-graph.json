@@ -1,0 +1,300 @@
+{
+  "repo" : "acme/shop",
+  "commitSha" : "0123456789abcdef0123456789abcdef01234567",
+  "generatedAt" : "2026-11-28T10:24:15.546223602Z",
+  "nodes" : [ {
+    "id" : "customer",
+    "name" : "Customer",
+    "level" : "L1",
+    "type" : "person",
+    "parent" : null,
+    "tech" : "",
+    "description" : "Shop user who browses and places orders via the web frontend.",
+    "paths" : [ "frontend/package.json" ]
+  }, {
+    "id" : "acme-shop",
+    "name" : "Acme Shop",
+    "level" : "L1",
+    "type" : "system",
+    "parent" : null,
+    "tech" : "Spring Boot 3.3.4, React 18",
+    "description" : "Sample microservices shop handling orders and inventory.",
+    "paths" : [ "README.md", "pom.xml", "docker-compose.yml" ]
+  }, {
+    "id" : "shipping-api",
+    "name" : "Shipping API",
+    "level" : "L1",
+    "type" : "external-system",
+    "parent" : null,
+    "tech" : "HTTPS REST",
+    "description" : "External shipping provider at api.shipping.example.com/v2 used to create shipments.",
+    "paths" : [ "order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java" ]
+  }, {
+    "id" : "payments-api",
+    "name" : "Payments API",
+    "level" : "L1",
+    "type" : "external-system",
+    "parent" : null,
+    "tech" : "HTTPS REST",
+    "description" : "External payments provider configured via payments.base-url; no calling code found.",
+    "paths" : [ "order-service/src/main/resources/application.yml" ]
+  }, {
+    "id" : "web",
+    "name" : "Web Frontend",
+    "level" : "L2",
+    "type" : "container",
+    "parent" : "acme-shop",
+    "tech" : "React 18, Vite, TypeScript",
+    "description" : "Single-page web app served on port 3000.",
+    "paths" : [ "frontend/package.json", "docker-compose.yml" ]
+  }, {
+    "id" : "order-service",
+    "name" : "Order Service",
+    "level" : "L2",
+    "type" : "container",
+    "parent" : "acme-shop",
+    "tech" : "Spring Boot 3.3.4, Spring MVC, JPA, OpenFeign, Kafka",
+    "description" : "Manages orders via REST API (/api/orders), reserves stock and publishes order events.",
+    "paths" : [ "order-service/pom.xml", "order-service/Dockerfile", "k8s/order-service.yaml", "openapi/order-api.yaml" ]
+  }, {
+    "id" : "inventory-service",
+    "name" : "Inventory Service",
+    "level" : "L2",
+    "type" : "container",
+    "parent" : "acme-shop",
+    "tech" : "Spring Boot 3.3.4, Spring MVC, JDBC, Kafka, Redis",
+    "description" : "Manages stock reservations (/api/stock/reserve) and consumes order events.",
+    "paths" : [ "inventory-service/pom.xml", "inventory-service/Dockerfile" ]
+  }, {
+    "id" : "orders-db",
+    "name" : "Orders Database",
+    "level" : "L2",
+    "type" : "database",
+    "parent" : "acme-shop",
+    "tech" : "PostgreSQL 16",
+    "description" : "Database 'orders'; shared by order-service and inventory-service.",
+    "paths" : [ "docker-compose.yml", "infra/main.tf", "order-service/src/main/resources/application.yml", "inventory-service/src/main/resources/application.properties" ]
+  }, {
+    "id" : "cache",
+    "name" : "Cache",
+    "level" : "L2",
+    "type" : "database",
+    "parent" : "acme-shop",
+    "tech" : "Redis 7",
+    "description" : "Redis cache configured for inventory-service.",
+    "paths" : [ "docker-compose.yml", "inventory-service/src/main/resources/application.properties" ]
+  }, {
+    "id" : "kafka",
+    "name" : "Kafka Broker",
+    "level" : "L2",
+    "type" : "queue",
+    "parent" : "acme-shop",
+    "tech" : "Apache Kafka 3.7",
+    "description" : "Message broker carrying topics order-events and order-cancellations.",
+    "paths" : [ "docker-compose.yml", "infra/main.tf" ]
+  }, {
+    "id" : "order-controller",
+    "name" : "OrderController",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "order-service",
+    "tech" : "Spring MVC",
+    "description" : "REST endpoints to list, get, place and cancel orders.",
+    "paths" : [ "order-service/src/main/java/com/acme/order/api/OrderController.java" ]
+  }, {
+    "id" : "order-service-domain",
+    "name" : "OrderService",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "order-service",
+    "tech" : "Spring",
+    "description" : "Order business logic: reserves stock, persists orders, publishes events.",
+    "paths" : [ "order-service/src/main/java/com/acme/order/domain/OrderService.java", "order-service/src/main/java/com/acme/order/domain/Order.java" ]
+  }, {
+    "id" : "order-jpa-repository",
+    "name" : "OrderJpaRepository",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "order-service",
+    "tech" : "Spring Data JPA",
+    "description" : "JPA repository for Order entities.",
+    "paths" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderJpaRepository.java" ]
+  }, {
+    "id" : "inventory-client",
+    "name" : "InventoryClient",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "order-service",
+    "tech" : "Spring Cloud OpenFeign",
+    "description" : "Feign client calling inventory-service stock reservation.",
+    "paths" : [ "order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java" ]
+  }, {
+    "id" : "order-events-publisher",
+    "name" : "OrderEventsPublisher",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "order-service",
+    "tech" : "Spring Kafka",
+    "description" : "Publishes placed orders to Kafka topic order-events.",
+    "paths" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java" ]
+  }, {
+    "id" : "shipping-gateway",
+    "name" : "ShippingGateway",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "order-service",
+    "tech" : "Spring RestClient",
+    "description" : "Creates shipments via external shipping API.",
+    "paths" : [ "order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java" ]
+  }, {
+    "id" : "stock-controller",
+    "name" : "StockController",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "inventory-service",
+    "tech" : "Spring MVC",
+    "description" : "REST endpoint to reserve stock.",
+    "paths" : [ "inventory-service/src/main/java/com/acme/inventory/StockController.java" ]
+  }, {
+    "id" : "stock-repository",
+    "name" : "StockRepository",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "inventory-service",
+    "tech" : "Spring JDBC",
+    "description" : "Decrements stock quantities via JdbcTemplate.",
+    "paths" : [ "inventory-service/src/main/java/com/acme/inventory/StockRepository.java" ]
+  }, {
+    "id" : "order-events-listener",
+    "name" : "OrderEventsListener",
+    "level" : "L3",
+    "type" : "component",
+    "parent" : "inventory-service",
+    "tech" : "Spring Kafka",
+    "description" : "Consumes order-events and order-cancellations to update projections.",
+    "paths" : [ "inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java" ]
+  } ],
+  "edges" : [ {
+    "from" : "customer",
+    "to" : "web",
+    "kind" : "rest",
+    "label" : "Uses the shop web UI",
+    "evidence" : [ "frontend/package.json" ]
+  }, {
+    "from" : "order-service",
+    "to" : "inventory-service",
+    "kind" : "rest",
+    "label" : "Reserves stock (POST /api/stock/reserve)",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java", "order-service/src/main/resources/application.yml" ]
+  }, {
+    "from" : "order-service",
+    "to" : "orders-db",
+    "kind" : "db",
+    "label" : "Reads/writes orders (JPA)",
+    "evidence" : [ "order-service/src/main/resources/application.yml" ]
+  }, {
+    "from" : "inventory-service",
+    "to" : "orders-db",
+    "kind" : "db",
+    "label" : "Updates stock table (JDBC, shared DB)",
+    "evidence" : [ "inventory-service/src/main/resources/application.properties" ]
+  }, {
+    "from" : "inventory-service",
+    "to" : "cache",
+    "kind" : "db",
+    "label" : "Uses Redis cache",
+    "evidence" : [ "inventory-service/src/main/resources/application.properties" ]
+  }, {
+    "from" : "order-service",
+    "to" : "kafka",
+    "kind" : "event",
+    "label" : "Publishes order placed (order-events)",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java" ]
+  }, {
+    "from" : "kafka",
+    "to" : "inventory-service",
+    "kind" : "event",
+    "label" : "Delivers order-events and order-cancellations",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java" ]
+  }, {
+    "from" : "order-service",
+    "to" : "shipping-api",
+    "kind" : "rest",
+    "label" : "Creates shipment (POST /shipments/{id})",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java" ]
+  }, {
+    "from" : "order-service",
+    "to" : "payments-api",
+    "kind" : "rest",
+    "label" : "Configured payments base URL",
+    "evidence" : [ "order-service/src/main/resources/application.yml" ]
+  }, {
+    "from" : "order-controller",
+    "to" : "order-service-domain",
+    "kind" : "depends-on",
+    "label" : "Delegates order operations",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/api/OrderController.java" ]
+  }, {
+    "from" : "order-service-domain",
+    "to" : "order-jpa-repository",
+    "kind" : "depends-on",
+    "label" : "Persists and loads orders",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/domain/OrderService.java" ]
+  }, {
+    "from" : "order-service-domain",
+    "to" : "inventory-client",
+    "kind" : "depends-on",
+    "label" : "Reserves stock before saving order",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/domain/OrderService.java" ]
+  }, {
+    "from" : "order-service-domain",
+    "to" : "order-events-publisher",
+    "kind" : "depends-on",
+    "label" : "Publishes order placed event",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/domain/OrderService.java" ]
+  }, {
+    "from" : "order-jpa-repository",
+    "to" : "orders-db",
+    "kind" : "db",
+    "label" : "Order CRUD (JPA)",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderJpaRepository.java", "order-service/src/main/resources/application.yml" ]
+  }, {
+    "from" : "inventory-client",
+    "to" : "stock-controller",
+    "kind" : "rest",
+    "label" : "Reserves stock (POST /api/stock/reserve)",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/InventoryClient.java", "inventory-service/src/main/java/com/acme/inventory/StockController.java" ]
+  }, {
+    "from" : "order-events-publisher",
+    "to" : "kafka",
+    "kind" : "event",
+    "label" : "Order placed (topic order-events)",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/OrderEventsPublisher.java" ]
+  }, {
+    "from" : "shipping-gateway",
+    "to" : "shipping-api",
+    "kind" : "rest",
+    "label" : "Creates shipment (POST /shipments/{id})",
+    "evidence" : [ "order-service/src/main/java/com/acme/order/infrastructure/ShippingGateway.java" ]
+  }, {
+    "from" : "stock-controller",
+    "to" : "stock-repository",
+    "kind" : "depends-on",
+    "label" : "Reserves stock quantity",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/StockController.java" ]
+  }, {
+    "from" : "stock-repository",
+    "to" : "orders-db",
+    "kind" : "db",
+    "label" : "Updates stock table (SQL)",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/StockRepository.java" ]
+  }, {
+    "from" : "kafka",
+    "to" : "order-events-listener",
+    "kind" : "event",
+    "label" : "order-events, order-cancellations (group inventory)",
+    "evidence" : [ "inventory-service/src/main/java/com/acme/inventory/OrderEventsListener.java" ]
+  } ],
+  "violations" : [ ],
+  "unknowns" : [ "The frontend's backend calls are not visible; it is unclear which APIs the web app invokes.", "ShippingGateway is not referenced by OrderService in the excerpts; it is unclear what triggers shipments.", "Payments base URL is configured but no code calling the payments API was found.", "No producer for topic order-cancellations was found in the repository.", "Redis is configured for inventory-service but no code using it was found.", "Terraform defines aws_db_instance 'orders' and aws_msk_cluster 'events'; mapping to compose services is assumed by name.", "inventory-service shares the orders database with order-service, which looks like deliberate architectural drift." ]
+}
