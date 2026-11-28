@@ -231,6 +231,10 @@ public class GitHubSourceRepository implements SourceRepositoryPort {
                     "Repository not found, or it is private and no valid token was provided");
             case 401 -> new SourceAccessException(Failure.UNAUTHORIZED, "GitHub rejected the provided token");
             case 403 -> new SourceAccessException(Failure.UNAUTHORIZED, "GitHub denied access to this repository");
+            // GitHub answers 409 "Git Repository is empty" for repos without any commit
+            case 409 -> new SourceAccessException(Failure.NOT_FOUND,
+                    "Repository is empty: it has no commits yet. Push code to the default branch and analyse again");
+            case 451 -> new SourceAccessException(Failure.UNAUTHORIZED, "GitHub blocks access to this repository (HTTP 451)");
             default -> new SourceAccessException(Failure.UNAVAILABLE, "GitHub returned HTTP " + status);
         };
     }

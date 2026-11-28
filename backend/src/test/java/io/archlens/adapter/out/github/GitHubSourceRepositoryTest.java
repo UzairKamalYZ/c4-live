@@ -112,7 +112,8 @@ class GitHubSourceRepositoryTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"401, UNAUTHORIZED", "403, RATE_LIMITED", "429, RATE_LIMITED", "500, UNAVAILABLE"})
+    @CsvSource({"401, UNAUTHORIZED", "403, RATE_LIMITED", "409, NOT_FOUND", "429, RATE_LIMITED", "451, UNAUTHORIZED",
+            "500, UNAVAILABLE"})
     void mapsHttpFailures(int status, Failure expected) {
         github.failWith(status);
 
@@ -137,5 +138,13 @@ class GitHubSourceRepositoryTest {
 
         assertThatThrownBy(() -> adapter(AccessToken.none()).fetch(SHOP, AccessToken.none(), IngestLimits.defaults()))
                 .isInstanceOfSatisfying(SourceAccessException.class, e -> assertThat(e.failure()).isEqualTo(Failure.UNAVAILABLE));
+    }
+
+    @Test
+    void emptyRepositoryIsExplained() {
+        github.failWith(409);
+
+        assertThatThrownBy(() -> adapter(AccessToken.none()).fetch(SHOP, AccessToken.none(), IngestLimits.defaults()))
+                .hasMessageStartingWith("Repository is empty: it has no commits yet");
     }
 }
