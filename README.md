@@ -52,6 +52,7 @@ Other providers (Ollama, OpenAI-compatible, Anthropic API, any CLI): [`docs/llm-
 docker compose up -d postgres redis
 (cd backend && ./mvnw spring-boot:run)
 (cd frontend && npm ci && npm run dev)   # http://localhost:5173
+# reached through a domain? ARCHLENS_ALLOWED_HOSTS=c4.example.com npm run dev
 ```
 
 Tests: `(cd backend && ./mvnw verify)` and `(cd frontend && npm test)`.
