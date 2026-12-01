@@ -1,0 +1,9 @@
+# Groups the ArchLens (C4) units: start, stop or restart them all with
+# `systemctl --user <start|stop|restart> c4.target`. Install steps: deployment/README.md.
+
+[Unit]
+Description=ArchLens (C4): Postgres/Redis, backend, frontend
+Wants=c4-db.service c4-backend.service c4-frontend.service
+
+[Install]
+WantedBy=default.target

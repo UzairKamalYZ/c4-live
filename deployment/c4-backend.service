@@ -1,0 +1,29 @@
+# systemd user unit: ArchLens (C4) Spring Boot backend on :8080, on the host so the
+# default LLM provider (claude-cli) can use your logged-in `claude` CLI.
+# Settings come from ~/c4-live/.env. Every (re)start rebuilds the jar, so
+# `git pull` + `systemctl --user restart c4.target` deploys new code.
+# Needs JDK 21. Install steps: deployment/README.md.
+
+[Unit]
+Description=ArchLens (C4) backend (Spring Boot, :8080)
+PartOf=c4.target
+Requires=c4-db.service
+After=c4-db.service
+
+[Service]
+WorkingDirectory=%h/c4-live/backend
+EnvironmentFile=%h/c4-live/.env
+# claude (for claude-cli) usually lives in ~/.local/bin
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStartPre=%h/c4-live/backend/mvnw -B -q -DskipTests package
+ExecStart=/usr/bin/java -jar target/archlens-backend-0.1.0-SNAPSHOT.jar
+# Postgres may still be starting on the first try; Restart covers that
+Restart=always
+RestartSec=10
+# Allow time for the Maven build on (re)start
+TimeoutStartSec=600
+TimeoutStopSec=30
+SuccessExitStatus=143
+
+[Install]
+WantedBy=c4.target

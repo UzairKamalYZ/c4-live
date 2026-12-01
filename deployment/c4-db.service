@@ -1,0 +1,21 @@
+# systemd user unit: Postgres + Redis for ArchLens (C4), from docker-compose.yml.
+# Assumes the repository is cloned at ~/c4-live and your user can run docker.
+# Install steps: deployment/README.md.
+
+[Unit]
+Description=ArchLens (C4) Postgres + Redis (docker compose)
+PartOf=c4.target
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/c4-live
+# Foreground, so systemd sees the containers stop and restarts them
+ExecStart=/usr/bin/docker compose up postgres redis
+ExecStop=/usr/bin/docker compose stop postgres redis
+Restart=always
+RestartSec=10
+TimeoutStopSec=60
+
+[Install]
+WantedBy=c4.target
