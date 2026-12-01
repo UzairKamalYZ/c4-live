@@ -1,9 +1,9 @@
-# systemd user unit: ArchLens (C4) web UI. Builds the frontend and serves it with
-# `vite preview` on :4173, which proxies /api and /actuator to the backend on :8080.
-# Every (re)start runs `npm ci` + `npm run build`. Install steps: deployment/README.md.
+# systemd user unit: ArchLens (C4) web UI, the Vite dev server on :5173, which proxies
+# /api and /actuator to the backend on :8080. Every (re)start runs `npm install`, so a
+# `git pull` + restart picks up new dependencies. Install steps: deployment/README.md.
 
 [Unit]
-Description=ArchLens (C4) frontend (vite preview, :4173)
+Description=ArchLens (C4) frontend (vite dev server, :5173)
 PartOf=c4.target
 Wants=c4-backend.service
 After=c4-backend.service
@@ -16,9 +16,8 @@ Environment=ARCHLENS_ALLOWED_HOSTS=c4.kamtechsolutions.eu
 # Where to listen: 127.0.0.1 for a proxy on the host (Caddy native, cloudflared);
 # 172.17.0.1 (docker0) for Caddy in Docker, as my-stats does
 Environment=C4_LISTEN=127.0.0.1
-ExecStartPre=/usr/bin/env npm ci --no-audit --no-fund
-ExecStartPre=/usr/bin/env npm run build
-ExecStart=/usr/bin/env npm run preview -- --host ${C4_LISTEN} --port 4173 --strictPort
+ExecStartPre=/usr/bin/env npm install --no-audit --no-fund
+ExecStart=/usr/bin/env npm run dev -- --host ${C4_LISTEN} --port 5173 --strictPort
 Restart=always
 RestartSec=10
 TimeoutStartSec=600

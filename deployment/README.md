@@ -7,7 +7,7 @@ default LLM provider (`claude-cli`) can use your logged-in `claude` CLI.
 |---|---|---|
 | `c4-db.service` | `docker compose up postgres redis` | 5432, 6379 |
 | `c4-backend.service` | builds the jar (`./mvnw package`), then `java -jar` | 8080 |
-| `c4-frontend.service` | `npm ci` + `npm run build`, then `vite preview` (proxies `/api` to :8080) | 4173 |
+| `c4-frontend.service` | `npm install`, then the Vite dev server (`npm run dev`, proxies `/api` to :8080) | 5173 |
 | `c4.target` | groups the three | |
 
 The units assume the clone is at `~/c4-live`. Edit the paths in them if it's elsewhere.
@@ -33,8 +33,9 @@ sudo loginctl enable-linger $USER    # keep running after logout and start at bo
 ```
 
 The first start takes a few minutes: Maven and npm download and build.
+The UI is at http://localhost:5173.
 
-Point the domain's proxy (Caddy or cloudflared) at port **4173**. The frontend listens on
+Point the domain's proxy (Caddy or cloudflared) at port **5173**. The frontend listens on
 `127.0.0.1`. If Caddy runs in Docker, set `C4_LISTEN=172.17.0.1` in `c4-frontend.service`.
 
 ## Day to day
