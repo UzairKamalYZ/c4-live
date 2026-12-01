@@ -1,0 +1,18 @@
+# systemd user unit: runs deployment/deploy.sh, which pulls new commits on main and
+# restarts the C4 units they affect. Not part of c4.target, so restarting C4 doesn't
+# stop the deployer. Assumes the clone is at ~/c4-live. Install steps: deployment/README.md.
+
+[Unit]
+Description=ArchLens (C4) auto-deploy (follows main)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/c4-live
+ExecStart=%h/c4-live/deployment/deploy.sh
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target
