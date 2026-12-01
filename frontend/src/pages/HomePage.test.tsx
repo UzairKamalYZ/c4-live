@@ -18,6 +18,15 @@ function renderHome() {
 describe('HomePage', () => {
   afterEach(() => vi.restoreAllMocks())
 
+  it('lists which languages are supported', () => {
+    renderHome()
+
+    const support = screen.getByRole('region', { name: /language support/i })
+    expect(support).toHaveTextContent(/Full:.*Java/)
+    expect(support).toHaveTextContent(/Build files only:.*Go/)
+    expect(support).toHaveTextContent(/Not yet:.*Python/)
+  })
+
   it('rejects non-GitHub URLs without calling the API', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     renderHome()

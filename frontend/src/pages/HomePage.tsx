@@ -2,6 +2,30 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, ApiError, isGithubRepoUrl } from '../api/client'
 
+// What static analysis reads (backend: FileSelector + DefaultExtractors). Keep in sync when adding an extractor.
+const LANGUAGE_SUPPORT = [
+  {
+    level: 'Full',
+    tone: 'bg-primary',
+    items: 'Java with Maven or Gradle (Spring Boot, JAX-RS)',
+    detail: 'Source code is read: components, REST endpoints, HTTP clients, messaging and the package import graph.',
+  },
+  {
+    level: 'Build files only',
+    tone: 'bg-amber-500',
+    items: 'Node.js / TypeScript (package.json), Go (go.mod)',
+    detail: 'Modules, dependencies and frameworks are detected; source files are not read.',
+  },
+  {
+    level: 'Not yet',
+    tone: 'bg-muted-foreground/40',
+    items: 'Python, C#, Ruby, Rust, PHP and others',
+    detail: 'Only the README and deployment files are used, so the diagrams stay high-level.',
+  },
+]
+
+const ALWAYS_READ = 'Any repo: README, Dockerfiles, docker-compose, Kubernetes/Helm, OpenAPI specs, Terraform/CDK, archlens.yml.'
+
 export default function HomePage() {
   const navigate = useNavigate()
   const [repoUrl, setRepoUrl] = useState('')
@@ -100,6 +124,25 @@ export default function HomePage() {
           </p>
         )}
       </form>
+      <section aria-labelledby="language-support" className="mt-10 rounded-lg border border-border bg-card p-5">
+        <h2 id="language-support" className="text-sm font-semibold text-surface-foreground">
+          Language support
+        </h2>
+        <ul className="mt-3 space-y-3">
+          {LANGUAGE_SUPPORT.map((row) => (
+            <li key={row.level} className="flex gap-3">
+              <span className={`mt-1.5 size-2 shrink-0 rounded-full ${row.tone}`} aria-hidden="true" />
+              <div className="text-sm">
+                <p>
+                  <span className="font-medium text-surface-foreground">{row.level}:</span> {row.items}
+                </p>
+                <p className="text-muted-foreground">{row.detail}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">{ALWAYS_READ}</p>
+      </section>
     </section>
   )
 }
